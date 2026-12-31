@@ -87,19 +87,24 @@ async function fetchReportData(
   const startStr = format(rangeStart, "yyyy-MM-dd")
   const endStr = format(rangeEnd, "yyyy-MM-dd")
 
-  const [serviceDaysRes, departmentsRes, membersRes, rostersRes] = await Promise.all([
+  const [serviceDaysRes, departmentsRes, membersRes, rosterMonths] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week"),
     supabase.from("departments").select("id, name").in("id", subtreeIds),
     supabase
       .from("department_members")
       .select("id, user_id, department_id, profiles:user_id(full_name)")
       .in("department_id", subtreeIds),
-    supabase
-      .from("rosters")
-      .select("member_id, schedule_date")
-      .in("department_id", subtreeIds)
-      .gte("schedule_date", startStr)
-      .lte("schedule_date", endStr),
+    // One request per month: six months of a large department pass the 1000-row limit.
+    Promise.all(
+      months.map(({ date }) =>
+        supabase
+          .from("rosters")
+          .select("member_id, schedule_date")
+          .in("department_id", subtreeIds)
+          .gte("schedule_date", format(startOfMonth(date), "yyyy-MM-dd"))
+          .lte("schedule_date", format(endOfMonth(date), "yyyy-MM-dd"))
+      )
+    ),
   ])
 
   const departmentNameById = new Map((departmentsRes.data ?? []).map((d) => [d.id as string, d.name as string]))
@@ -139,7 +144,7 @@ async function fetchReportData(
     isLeader: true,
     serviceDays: serviceDaysRes.data || [],
     members,
-    rosters: rostersRes.data || [],
+    rosters: rosterMonths.flatMap(({ data }) => data ?? []),
     availabilityExceptions,
     routineHistory,
   }
