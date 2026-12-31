@@ -1,7 +1,7 @@
 "use client"
 
 import { use, useState } from "react"
-import Link from "next/link"
+import { MemberLink as Link } from "@/components/nav/member-link"
 import {
   ArrowLeft,
   BarChart3,
@@ -9,16 +9,18 @@ import {
   Calendar,
   Folder,
   Loader2,
+  Pencil,
   Plus,
   Shield,
   Trash,
   Users,
 } from "lucide-react"
 import { useDepartmentDetails } from "@/features/departments/useDepartmentDetails"
-import { ConfirmModal } from "@/components/ConfirmModal"
-import { PromptModal } from "@/components/PromptModal"
+import { ConfirmModal, EditFunctionModal, PromptModal } from "@/components/on-demand-modals"
 import { MemberAvatar } from "@/components/MemberAvatar"
+import { Button } from "@/components/ui/button"
 import { shortName } from "@/lib/utils"
+import type { DepartmentFunction } from "@/types/department"
 
 export default function DepartmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -32,18 +34,23 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
     isAdmin,
     isMaster,
     isLeader,
+    departmentLeaders,
     loading,
     handleBack,
     removeMember,
     deleteSubDepartment,
     deleteFunction,
     createFunction,
+    editFunction,
     createSubDepartment,
   } = useDepartmentDetails(id)
 
   const [showFunctionModal, setShowFunctionModal] = useState(false)
   const [newFunctionName, setNewFunctionName] = useState("")
   const [savingFunction, setSavingFunction] = useState(false)
+
+  const [editing, setEditing] = useState<DepartmentFunction | null>(null)
+  const [showEditModal, setShowEditModal] = useState(false)
 
   const [showSubDeptModal, setShowSubDeptModal] = useState(false)
   const [newSubDeptName, setNewSubDeptName] = useState("")
@@ -280,7 +287,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
                           {shortName(member.profiles?.full_name) || "Sem nome"}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {member.dept_role === "leader" ? "Líder" : "Membro"}
+                          {departmentLeaders.includes(member.user_id) ? "Líder" : "Membro"}
                         </p>
                       </div>
                     </div>
@@ -325,7 +332,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
               <Briefcase className="size-5 text-primary" />
               <h2 className="text-lg font-semibold">Funções</h2>
             </div>
-            {isAdmin && (
+            {isLeader && (
               <button
                 onClick={() => setShowFunctionModal(true)}
                 className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
@@ -343,18 +350,33 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
                   className={index !== functions.length - 1 ? "border-b border-border p-4" : "p-4"}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="mr-2 flex-1">
+                    <div className="mr-2 min-w-0 flex-1 wrap-anywhere">
                       <p className="font-medium">{func.name}</p>
                       {func.description && (
                         <p className="mt-1 text-sm text-muted-foreground">{func.description}</p>
                       )}
                     </div>
-                    {isAdmin && (
+                    {isLeader && (
+                      <Button
+                        size="icon-lg"
+                        variant="ghost"
+                        className="mr-2 bg-primary/10 text-primary"
+                        aria-label={`Editar função ${func.name}`}
+                        onClick={() => {
+                          setEditing(func)
+                          setShowEditModal(true)
+                        }}
+                      >
+                        <Pencil />
+                      </Button>
+                    )}
+                    {isLeader && (
                       <button
+                        aria-label={`Excluir função ${func.name}`}
                         onClick={() =>
                           requestConfirmation(
                             "Excluir",
-                            `Excluir '${func.name}'?`,
+                            `Excluir '${func.name}'? Ela também sai dos membros que a têm.`,
                             () => deleteFunction(String(func.id)),
                             true
                           )
@@ -372,7 +394,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
             <div className="flex flex-col items-center rounded-xl border border-border bg-card p-6">
               <Briefcase className="size-8 text-muted-foreground" />
               <p className="mt-2 text-muted-foreground">Nenhuma função</p>
-              {isAdmin && (
+              {isLeader && (
                 <button
                   onClick={() => setShowFunctionModal(true)}
                   className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
@@ -393,6 +415,13 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
         loading={confirmConfig.loading}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmModalVisible(false)}
+      />
+
+      <EditFunctionModal
+        visible={showEditModal}
+        func={editing}
+        onClose={() => setShowEditModal(false)}
+        onSave={editFunction}
       />
 
       <PromptModal

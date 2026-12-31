@@ -1,13 +1,41 @@
 "use client"
 
-import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { MemberLink as Link } from "@/components/nav/member-link"
+import { useEffect } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
+import { preloadWhenIdle } from "@/lib/preload"
 import { navItems } from "./nav-items"
 import { InstallAppButton } from "./install-app-button"
 import { cn } from "@/lib/utils"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const client = useQueryClient()
+
+  // From the home page, load the other tabs one at a time while the browser is idle.
+  useEffect(() => {
+    if (pathname !== "/") return
+    return preloadWhenIdle(
+      async () => {
+        router.prefetch("/my-scales")
+        const { myScalesQuery } = await import("@/features/my-scales/useMyScales")
+        await client.prefetchQuery(myScalesQuery)
+      },
+      async () => {
+        router.prefetch("/departments")
+        const { departmentsQuery } = await import("@/features/departments/useDepartments")
+        await client.prefetchQuery(departmentsQuery)
+      },
+      async () => {
+        router.prefetch("/availability")
+        const { prefetchAvailability } = await import("@/features/availability/useAvailability")
+        await prefetchAvailability(client)
+      },
+      async () => router.prefetch("/settings")
+    )
+  }, [client, pathname, router])
 
   return (
     <div className="min-h-screen md:flex">

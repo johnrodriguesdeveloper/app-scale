@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import {
   addMonths,
   eachDayOfInterval,
@@ -11,8 +11,11 @@ import {
   startOfMonth,
   subMonths,
 } from "date-fns"
-import { createClient } from "@/lib/supabase/client"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
+import { invalidateAssignments } from "@/features/departments/invalidate"
+import { forMembers } from "@/lib/for-members"
+import { preloadWhenIdle } from "@/lib/preload"
 import type { DepartmentFunction } from "@/types/department"
 import type { ServiceDay } from "@/types/schedule"
 import type {
@@ -62,28 +65,22 @@ async function fetchRosterCanEdit(
   supabase: ReturnType<typeof createClient>,
   departmentId: string
 ): Promise<boolean> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return false
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("org_role")
-    .eq("user_id", user.id)
-    .single()
+  const [{ data: profile }, leads] = await Promise.all([
+    supabase.from("profiles").select("org_role").eq("user_id", user.id).single(),
+    isLeaderOfDepartmentChain(supabase, user.id, departmentId),
+  ])
 
-  const isGlobalAdmin = profile?.org_role === "admin" || profile?.org_role === "master"
-  if (isGlobalAdmin) return true
-
-  return isLeaderOfDepartmentChain(supabase, user.id, departmentId)
+  return leads || profile?.org_role === "admin" || profile?.org_role === "master"
 }
 
 async function fetchRosterMonthData(
   supabase: ReturnType<typeof createClient>,
   departmentId: string,
   currentMonth: Date,
-  allServiceDays: ServiceDay[]
+  { allServiceDays, members }: RosterStructure
 ): Promise<RosterMonthData> {
   const start = startOfMonth(currentMonth)
   const end = endOfMonth(currentMonth)
@@ -100,7 +97,8 @@ async function fetchRosterMonthData(
     })
   })
 
-  const [rostersRes, exceptionsRes, availabilitiesRes, conflictsRes] = await Promise.all([
+  const userIds = members.map((member) => member.user_id)
+  const [rostersRes, availabilityExceptions, regularAvailabilities, conflicts] = await Promise.all([
     supabase
       .from("rosters")
       .select(
@@ -109,17 +107,26 @@ async function fetchRosterMonthData(
       .eq("department_id", departmentId)
       .gte("schedule_date", startStr)
       .lte("schedule_date", endStr),
-    supabase
-      .from("availability_exceptions")
-      .select("user_id, service_day_id, specific_date, is_available")
-      .gte("specific_date", startStr)
-      .lte("specific_date", endStr),
-    supabase.from("availability_routine").select("user_id, service_day_id, is_available"),
-    supabase
-      .from("rosters")
-      .select("schedule_date, service_day_id, department_members!inner(user_id)")
-      .gte("schedule_date", startStr)
-      .lte("schedule_date", endStr),
+    forMembers(userIds, (batch) =>
+      supabase
+        .from("availability_exceptions")
+        .select("user_id, service_day_id, specific_date, is_available")
+        .in("user_id", batch)
+        .gte("specific_date", startStr)
+        .lte("specific_date", endStr)
+    ),
+    forMembers(userIds, (batch) =>
+      supabase.from("availability_routine").select("user_id, service_day_id, is_available").in("user_id", batch)
+    ),
+    // A member may be scheduled in another department at the same service.
+    forMembers(userIds, (batch) =>
+      supabase
+        .from("rosters")
+        .select("schedule_date, service_day_id, department_members!inner(user_id)")
+        .in("department_members.user_id", batch)
+        .gte("schedule_date", startStr)
+        .lte("schedule_date", endStr)
+    ),
   ])
 
   const rosterEntries: RosterGridEntry[] = (rostersRes.data || []).map((r) => ({
@@ -131,7 +138,7 @@ async function fetchRosterMonthData(
     member_name: r.department_members?.profiles?.full_name || "Escalado",
   }))
 
-  const busyUsers: BusyUserEntry[] = (conflictsRes.data || []).map((c) => ({
+  const busyUsers: BusyUserEntry[] = conflicts.map((c) => ({
     user_id: c.department_members?.user_id,
     service_day_id: c.service_day_id,
     schedule_date: c.schedule_date,
@@ -140,10 +147,39 @@ async function fetchRosterMonthData(
   return {
     gridColumns,
     rosterEntries,
-    availabilityExceptions: exceptionsRes.data || [],
-    regularAvailabilities: availabilitiesRes.data || [],
+    availabilityExceptions,
+    regularAvailabilities,
     busyUsers,
   }
+}
+
+function rosterStructureQuery(departmentId: string) {
+  return queryOptions({
+    queryKey: ["roster-structure", departmentId],
+    queryFn: () => fetchRosterStructure(createClient(), departmentId),
+  })
+}
+
+function rosterCanEditQuery(departmentId: string) {
+  return queryOptions({
+    queryKey: ["roster-can-edit", departmentId],
+    queryFn: () => fetchRosterCanEdit(createClient(), departmentId),
+  })
+}
+
+function rosterMonthQuery(departmentId: string, month: Date, structure: RosterStructure) {
+  return queryOptions({
+    queryKey: ["roster-month", departmentId, format(month, "yyyy-MM")],
+    queryFn: () => fetchRosterMonthData(createClient(), departmentId, month, structure),
+  })
+}
+
+export async function prefetchRoster(client: QueryClient, departmentId: string) {
+  const [structure] = await Promise.all([
+    client.fetchQuery(rosterStructureQuery(departmentId)),
+    client.prefetchQuery(rosterCanEditQuery(departmentId)),
+  ])
+  await client.prefetchQuery(rosterMonthQuery(departmentId, startOfMonth(new Date()), structure))
 }
 
 export function useDepartmentRosterGrid(departmentId: string | undefined) {
@@ -151,7 +187,6 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
   const queryClient = useQueryClient()
 
   const [currentMonth, setCurrentMonth] = useState(startOfMonth(new Date()))
-  const monthKey = format(currentMonth, "yyyy-MM")
 
   const [showMemberSelect, setShowMemberSelect] = useState(false)
   const [selectedCell, setSelectedCell] = useState<{
@@ -163,24 +198,26 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
   } | null>(null)
 
   const { data: structure } = useQuery({
-    queryKey: ["roster-structure", departmentId],
-    queryFn: () => fetchRosterStructure(supabase, departmentId!),
+    ...rosterStructureQuery(departmentId!),
     enabled: !!departmentId,
   })
 
   const { data: canEdit = false } = useQuery({
-    queryKey: ["roster-can-edit", departmentId],
-    queryFn: () => fetchRosterCanEdit(supabase, departmentId!),
+    ...rosterCanEditQuery(departmentId!),
     enabled: !!departmentId,
   })
 
-  const monthQueryKey = ["roster-month", departmentId, monthKey]
-
-  const { data: monthData, isLoading: loading } = useQuery({
-    queryKey: monthQueryKey,
-    queryFn: () => fetchRosterMonthData(supabase, departmentId!, currentMonth, structure!.allServiceDays),
+  const { data: monthData, isPending: loading } = useQuery({
+    ...rosterMonthQuery(departmentId!, currentMonth, structure!),
     enabled: !!departmentId && !!structure,
   })
+
+  useEffect(() => {
+    if (!departmentId || !structure || !monthData) return
+    return preloadWhenIdle(() =>
+      queryClient.prefetchQuery(rosterMonthQuery(departmentId, addMonths(currentMonth, 1), structure))
+    )
+  }, [currentMonth, departmentId, monthData, queryClient, structure])
 
   const functions = structure?.functions ?? []
   const members = structure?.members ?? []
@@ -238,7 +275,7 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     })
   }
 
-  const invalidateMonth = () => queryClient.invalidateQueries({ queryKey: monthQueryKey })
+  const invalidateMonth = () => invalidateAssignments(queryClient)
 
   const addMemberMutation = useMutation({
     mutationFn: async (memberDbId: string) => {

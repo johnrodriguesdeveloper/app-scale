@@ -29,15 +29,17 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
   const pathname = request.nextUrl.pathname
   const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname.startsWith(route))
   const isAllowedWhenLoggedIn = ROUTES_ALLOWED_WHEN_LOGGED_IN.some((route) =>
     pathname.startsWith(route)
   )
+
+  // getClaims checks the signature locally, and the authenticated layout still asks Supabase for the user.
+  // Public routes ask Supabase too: a revoked session with a valid signature would loop between /login and /.
+  const user = isPublicRoute
+    ? (await supabase.auth.getUser()).data.user
+    : (await supabase.auth.getClaims()).data?.claims
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import {
   addMonths,
   endOfMonth,
@@ -13,7 +13,7 @@ import {
   startOfMonth,
   subMonths,
 } from "date-fns"
-import { createClient } from "@/lib/supabase/client"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { buildMonthAvailability } from "@/features/availability/buildMonthAvailability"
 import { fetchRoutineHistory, getRoutineForMonth } from "@/features/availability/routineHistory"
 import { getTargetMonthDate } from "@/utils/getTargetMonthDate"
@@ -41,20 +41,13 @@ interface RoutineData {
 }
 
 async function fetchRoutineData(supabase: ReturnType<typeof createClient>): Promise<RoutineData> {
-  const { data: serviceData } = await supabase
-    .from("service_days")
-    .select("*")
-    .order("day_of_week", { ascending: true })
+  const user = await getSessionUser(supabase)
+  if (!user) return { serviceDays: [], availability: [] }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { serviceDays: serviceData || [], availability: [] }
-
-  const { data: routineData } = await supabase
-    .from("availability_routine")
-    .select("*")
-    .eq("user_id", user.id)
+  const [{ data: serviceData }, { data: routineData }] = await Promise.all([
+    supabase.from("service_days").select("*").order("day_of_week", { ascending: true }),
+    supabase.from("availability_routine").select("*").eq("user_id", user.id),
+  ])
 
   return { serviceDays: serviceData || [], availability: routineData || [] }
 }
@@ -63,9 +56,7 @@ async function fetchMonthExceptions(
   supabase: ReturnType<typeof createClient>,
   currentMonth: Date
 ): Promise<AvailabilityException[]> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return []
 
   const start = startOfMonth(currentMonth)
@@ -84,11 +75,28 @@ async function fetchMonthExceptions(
 async function fetchOwnRoutineHistory(
   supabase: ReturnType<typeof createClient>
 ): Promise<AvailabilityRoutineHistoryEntry[]> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return []
   return fetchRoutineHistory(supabase, [user.id])
+}
+
+const routineQuery = queryOptions({
+  queryKey: ["availability-routine"],
+  queryFn: () => fetchRoutineData(createClient()),
+})
+
+function monthExceptionsQuery(month: Date) {
+  return queryOptions({
+    queryKey: ["availability-exceptions", format(month, "yyyy-MM")],
+    queryFn: () => fetchMonthExceptions(createClient(), month),
+  })
+}
+
+export async function prefetchAvailability(client: QueryClient) {
+  await Promise.all([
+    client.prefetchQuery(routineQuery),
+    client.prefetchQuery(monthExceptionsQuery(getTargetMonthDate())),
+  ])
 }
 
 export function useAvailability() {
@@ -99,16 +107,13 @@ export function useAvailability() {
   const [currentMonth, setCurrentMonth] = useState(minDate)
   const [saving, setSaving] = useState<{ [key: string]: boolean }>({})
 
-  const routineKey = ["availability-routine"]
+  const routineKey = routineQuery.queryKey
   const historyKey = ["availability-routine-history"]
-  const monthKey = ["availability-exceptions", format(currentMonth, "yyyy-MM")]
+  const monthKey = monthExceptionsQuery(currentMonth).queryKey
 
   const isEditableMonth = !isBefore(startOfMonth(currentMonth), startOfMonth(minDate))
 
-  const { data: routineData, isLoading: routineLoading } = useQuery({
-    queryKey: routineKey,
-    queryFn: () => fetchRoutineData(supabase),
-  })
+  const { data: routineData, isLoading: routineLoading } = useQuery(routineQuery)
 
   // Locked (past) months must show the routine the member had back then, not
   // today's — only fetched once the member navigates to one.
@@ -121,8 +126,7 @@ export function useAvailability() {
   const loading = routineLoading || (!isEditableMonth && historyLoading)
 
   const { data: monthExceptions = [] } = useQuery({
-    queryKey: monthKey,
-    queryFn: () => fetchMonthExceptions(supabase, currentMonth),
+    ...monthExceptionsQuery(currentMonth),
     enabled: !!routineData && routineData.serviceDays.length > 0,
   })
 
@@ -146,9 +150,7 @@ export function useAvailability() {
       const targetService = serviceDays.find((sd) => sd.id === serviceDayId)
       if (!targetService) return
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const user = await getSessionUser(supabase)
       if (!user) return
 
       const { error: routineError } = await supabase
@@ -214,9 +216,7 @@ export function useAvailability() {
 
   const toggleExceptionMutation = useMutation({
     mutationFn: async ({ item, newValue }: { item: ExpandedCalendarItem; newValue: boolean }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const user = await getSessionUser(supabase)
       if (!user) return
 
       const optimisticException: AvailabilityException = {

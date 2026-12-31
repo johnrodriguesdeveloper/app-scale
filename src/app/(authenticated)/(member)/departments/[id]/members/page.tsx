@@ -4,8 +4,8 @@ import { use, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Loader2, Plus, ShieldCheck, Trash } from "lucide-react"
 import { useMemberList } from "@/features/departments/useMemberList"
-import { ConfirmModal } from "@/components/ConfirmModal"
-import { AddMemberModal } from "@/features/departments/AddMemberModal"
+import { JoinRequests } from "@/features/departments/JoinRequests"
+import { AddMemberModal, ConfirmModal } from "@/components/on-demand-modals"
 import { MemberAvatar } from "@/components/MemberAvatar"
 import type { DepartmentMember } from "@/types/department"
 
@@ -18,9 +18,7 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
     departmentLeaders,
     loading,
     canEdit,
-    availableProfiles,
     availableFunctions,
-    loadAvailableProfiles,
     addMember,
     addFunctionsToMember,
     removeMember,
@@ -66,9 +64,8 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
     }
   }
 
-  const handleOpenAddMember = async () => {
+  const handleOpenAddMember = () => {
     setModalMode("add_member")
-    await loadAvailableProfiles()
     setShowAddModal(true)
   }
 
@@ -117,6 +114,7 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <div className="flex flex-col gap-3 py-4">
+        <JoinRequests departmentId={id} functions={availableFunctions} />
         {members.length === 0 && (
           <p className="mt-10 text-center text-muted-foreground">Nenhum membro.</p>
         )}
@@ -195,7 +193,7 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
       <AddMemberModal
         visible={showAddModal}
         mode={modalMode}
-        availableProfiles={availableProfiles}
+        departmentId={id}
         availableFunctions={
           modalMode === "add_function" && selectedMemberId
             ? availableFunctions.filter(

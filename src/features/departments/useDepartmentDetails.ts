@@ -1,9 +1,13 @@
 "use client"
 
+import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createClient } from "@/lib/supabase/client"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { preloadWhenIdle } from "@/lib/preload"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
+import { createFunction, deleteFunction, updateFunction } from "./functionApi"
+import { invalidateDepartments } from "./invalidate"
 import type { Department, DepartmentFunction, DepartmentMember } from "@/types/department"
 
 interface DepartmentDetailsData {
@@ -15,6 +19,7 @@ interface DepartmentDetailsData {
   isAdmin: boolean
   isMaster: boolean
   isLeader: boolean
+  departmentLeaders: string[]
 }
 
 async function fetchDepartmentDetails(
@@ -30,14 +35,13 @@ async function fetchDepartmentDetails(
     isAdmin: false,
     isMaster: false,
     isLeader: false,
+    departmentLeaders: [],
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return empty
 
-  const [profileRes, deptRes, membersRes, subDeptsRes, functionsRes] = await Promise.all([
+  const [profileRes, deptRes, membersRes, subDeptsRes, functionsRes, leadersRes, leads] = await Promise.all([
     supabase.from("profiles").select("org_role").eq("user_id", user.id).single(),
     supabase
       .from("departments")
@@ -47,7 +51,7 @@ async function fetchDepartmentDetails(
     supabase
       .from("department_members")
       .select(
-        "id, user_id, dept_role, profiles:user_id(full_name, email, avatar_url), member_functions(department_functions(id, name))"
+        "id, user_id, dept_role, profiles:user_id(full_name, avatar_url), member_functions(department_functions(id, name))"
       )
       .eq("department_id", id),
     supabase
@@ -60,11 +64,13 @@ async function fetchDepartmentDetails(
       .select("id, name, description")
       .eq("department_id", id)
       .order("name"),
+    supabase.from("department_leaders").select("user_id").eq("department_id", id),
+    isLeaderOfDepartmentChain(supabase, user.id, id),
   ])
 
   const masterStatus = profileRes.data?.org_role === "master"
   const isAdmin = profileRes.data?.org_role === "admin" || masterStatus
-  const isLeader = isAdmin ? true : await isLeaderOfDepartmentChain(supabase, user.id, id)
+  const isLeader = isAdmin || leads
 
   let parentDepartment: Department | null = null
   if (deptRes.data?.parent_id) {
@@ -85,22 +91,41 @@ async function fetchDepartmentDetails(
     isAdmin,
     isMaster: masterStatus,
     isLeader,
+    departmentLeaders: leadersRes.data?.map((leader) => leader.user_id) ?? [],
   }
+}
+
+export function departmentDetailsQuery(id: string) {
+  return queryOptions({
+    queryKey: ["department-details", id],
+    queryFn: () => fetchDepartmentDetails(createClient(), id),
+  })
 }
 
 export function useDepartmentDetails(id: string | undefined) {
   const router = useRouter()
   const supabase = createClient()
   const queryClient = useQueryClient()
-  const queryKey = ["department-details", id]
+  const { data, isLoading: loading } = useQuery({ ...departmentDetailsQuery(id!), enabled: !!id })
+  const ready = !!data?.department
 
-  const { data, isLoading: loading } = useQuery({
-    queryKey,
-    queryFn: () => fetchDepartmentDetails(supabase, id!),
-    enabled: !!id,
-  })
+  useEffect(() => {
+    if (!ready || !id) return
+    return preloadWhenIdle(
+      async () => {
+        router.prefetch(`/departments/${id}/members`)
+        const { memberListQuery } = await import("./useMemberList")
+        await queryClient.prefetchQuery(memberListQuery(id))
+      },
+      async () => {
+        router.prefetch(`/departments/${id}/roster`)
+        const { prefetchRoster } = await import("@/features/roster/useDepartmentRosterGrid")
+        await prefetchRoster(queryClient, id)
+      }
+    )
+  }, [id, queryClient, ready, router])
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey })
+  const invalidate = () => invalidateDepartments(queryClient)
 
   const removeMemberMutation = useMutation({
     mutationFn: async (memberId: string) => {
@@ -119,21 +144,17 @@ export function useDepartmentDetails(id: string | undefined) {
   })
 
   const deleteFunctionMutation = useMutation({
-    mutationFn: async (funcId: string) => {
-      const { error } = await supabase.from("department_functions").delete().eq("id", funcId)
-      if (error) throw error
-    },
+    mutationFn: deleteFunction,
     onSuccess: invalidate,
   })
 
   const createFunctionMutation = useMutation({
-    mutationFn: async (name: string) => {
-      if (!name.trim() || !id) throw new Error("Nome inválido")
-      const { error } = await supabase
-        .from("department_functions")
-        .insert({ department_id: id, name: name.trim() })
-      if (error) throw error
-    },
+    mutationFn: (name: string) => createFunction(id!, name),
+    onSuccess: invalidate,
+  })
+
+  const editFunctionMutation = useMutation({
+    mutationFn: ({ functionId, form }: { functionId: string; form: FormData }) => updateFunction(functionId, form),
     onSuccess: invalidate,
   })
 
@@ -169,12 +190,14 @@ export function useDepartmentDetails(id: string | undefined) {
     isAdmin: data?.isAdmin ?? false,
     isMaster: data?.isMaster ?? false,
     isLeader: data?.isLeader ?? false,
+    departmentLeaders: data?.departmentLeaders ?? [],
     loading,
     handleBack,
     removeMember: (memberId: string) => removeMemberMutation.mutateAsync(memberId),
     deleteSubDepartment: (subDeptId: string) => deleteSubDepartmentMutation.mutateAsync(subDeptId),
     deleteFunction: (funcId: string) => deleteFunctionMutation.mutateAsync(funcId),
     createFunction: (name: string) => createFunctionMutation.mutateAsync(name),
+    editFunction: (functionId: string, form: FormData) => editFunctionMutation.mutateAsync({ functionId, form }),
     createSubDepartment: (name: string) => createSubDepartmentMutation.mutateAsync(name),
   }
 }

@@ -2,7 +2,10 @@
 
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { fetchContacts } from "@/lib/contacts"
 import { createClient } from "@/lib/supabase/client"
+import { createFunction, deleteFunction } from "./functionApi"
+import { invalidateDepartments } from "./invalidate"
 import type { DepartmentFunction } from "@/types/department"
 import type { DepartmentMemberSetting } from "@/types/department-settings"
 
@@ -20,15 +23,16 @@ async function fetchDepartmentSettingsData(
     supabase
       .from("department_members")
       .select(
-        "id, user_id, profiles!inner(id, full_name, email), member_functions(function_id, department_functions(id, name))"
+        "id, user_id, profiles!inner(id, full_name), member_functions(function_id, department_functions(id, name))"
       )
       .eq("department_id", departmentId),
   ])
 
+  const contacts = await fetchContacts((membersRes.data || []).map((m) => m.user_id))
   const members = (membersRes.data || []).map((m) => ({
     id: m.id,
     user_id: m.user_id,
-    profiles: m.profiles,
+    profiles: { ...m.profiles, email: contacts.get(m.user_id)?.email },
     member_functions: m.member_functions || [],
   }))
 
@@ -49,7 +53,7 @@ export function useDepartmentSettings(departmentId: string | undefined) {
     enabled: !!departmentId,
   })
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey })
+  const invalidate = () => invalidateDepartments(queryClient)
 
   const [newFunctionName, setNewFunctionName] = useState("")
 
@@ -64,10 +68,7 @@ export function useDepartmentSettings(departmentId: string | undefined) {
   const addFunctionMutation = useMutation({
     mutationFn: async () => {
       if (!newFunctionName.trim() || !departmentId) return
-      const { error } = await supabase
-        .from("department_functions")
-        .insert({ department_id: departmentId, name: newFunctionName.trim() })
-      if (error) throw error
+      await createFunction(departmentId, newFunctionName)
     },
     onSuccess: () => {
       setNewFunctionName("")
@@ -79,10 +80,7 @@ export function useDepartmentSettings(departmentId: string | undefined) {
   })
 
   const deleteFunctionMutation = useMutation({
-    mutationFn: async (functionId: string) => {
-      const { error } = await supabase.from("department_functions").delete().eq("id", functionId)
-      if (error) throw error
-    },
+    mutationFn: deleteFunction,
     onSuccess: invalidate,
   })
 
@@ -116,7 +114,7 @@ export function useDepartmentSettings(departmentId: string | undefined) {
   const requestDeleteFunction = (functionId: string, functionName: string) => {
     setConfirmConfig({
       title: "Remover Função",
-      message: `Tem certeza que deseja remover a função "${functionName}"? Isso não afetará as escalas já criadas.`,
+      message: `Excluir a função "${functionName}"? Ela também sai dos membros que a têm.`,
       targetId: functionId,
       loading: false,
     })

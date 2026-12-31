@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { eachDayOfInterval, endOfMonth, format, getDay, startOfMonth, subMonths } from "date-fns"
-import { createClient } from "@/lib/supabase/client"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { getDepartmentSubtreeIds, isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
 import { buildMonthAvailability } from "@/features/availability/buildMonthAvailability"
 import { fetchRoutineHistory, getRoutineForMonth } from "@/features/availability/routineHistory"
+import { forMembers } from "@/lib/for-members"
 import { getMonthEditDeadline } from "@/utils/getTargetMonthDate"
 import type { AvailabilityRoutine, AvailabilityRoutineHistoryEntry, ExpandedCalendarItem } from "@/types/availability"
 import type { ServiceDay } from "@/types/schedule"
@@ -73,9 +74,7 @@ async function fetchReportData(
   departmentId: string,
   months: ReportMonth[]
 ): Promise<ReportData> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return EMPTY_REPORT_DATA
 
   const isLeader = await fetchIsLeader(supabase, user.id, departmentId)
@@ -88,7 +87,7 @@ async function fetchReportData(
   const startStr = format(rangeStart, "yyyy-MM-dd")
   const endStr = format(rangeEnd, "yyyy-MM-dd")
 
-  const [serviceDaysRes, departmentsRes, membersRes, rostersRes, exceptionsRes] = await Promise.all([
+  const [serviceDaysRes, departmentsRes, membersRes, rostersRes] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week"),
     supabase.from("departments").select("id, name").in("id", subtreeIds),
     supabase
@@ -101,11 +100,6 @@ async function fetchReportData(
       .in("department_id", subtreeIds)
       .gte("schedule_date", startStr)
       .lte("schedule_date", endStr),
-    supabase
-      .from("availability_exceptions")
-      .select("user_id, service_day_id, specific_date, is_available")
-      .gte("specific_date", startStr)
-      .lte("specific_date", endStr),
   ])
 
   const departmentNameById = new Map((departmentsRes.data ?? []).map((d) => [d.id as string, d.name as string]))
@@ -129,14 +123,24 @@ async function fetchReportData(
   // never needed. Fetched for every member in the report (paginated).
   const userIds = [...new Set(members.map((m) => m.user_id))]
   const latestDeadline = getMonthEditDeadline(months[0].date)
-  const routineHistory = await fetchRoutineHistory(supabase, userIds, latestDeadline)
+  const [routineHistory, availabilityExceptions] = await Promise.all([
+    fetchRoutineHistory(supabase, userIds, latestDeadline),
+    forMembers(userIds, (batch) =>
+      supabase
+        .from("availability_exceptions")
+        .select("user_id, service_day_id, specific_date, is_available")
+        .in("user_id", batch)
+        .gte("specific_date", startStr)
+        .lte("specific_date", endStr)
+    ),
+  ])
 
   return {
     isLeader: true,
     serviceDays: serviceDaysRes.data || [],
     members,
     rosters: rostersRes.data || [],
-    availabilityExceptions: exceptionsRes.data || [],
+    availabilityExceptions,
     routineHistory,
   }
 }

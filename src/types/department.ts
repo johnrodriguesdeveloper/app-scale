@@ -30,9 +30,3 @@ export interface DepartmentFunction {
   name: string
   description?: string | null
 }
-
-export interface Profile {
-  id: string
-  full_name: string
-  email?: string | null
-}

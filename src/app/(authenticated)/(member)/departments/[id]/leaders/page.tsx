@@ -4,7 +4,7 @@ import { use } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Loader2, Search, ShieldCheck, Trash2, UserPlus } from "lucide-react"
 import { useDepartmentLeaders } from "@/features/departments/useDepartmentLeaders"
-import { ConfirmModal } from "@/components/ConfirmModal"
+import { ConfirmModal } from "@/components/on-demand-modals"
 import { MemberAvatar } from "@/components/MemberAvatar"
 import { Input } from "@/components/ui/input"
 
@@ -14,14 +14,11 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
 
   const {
     leaders,
-    searchResults,
-    searchText,
+    search,
     loading,
-    searching,
     confirmModalVisible,
     setConfirmModalVisible,
     confirmConfig,
-    searchUsers,
     handleAddLeader,
     requestRemoveLeader,
     executeRemoveLeader,
@@ -43,26 +40,27 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
           <Search className="size-5 text-muted-foreground" />
           <Input
             placeholder="Buscar membro para adicionar como líder..."
-            value={searchText}
-            onChange={(e) => searchUsers(e.target.value)}
+            value={search.text}
+            onChange={(e) => search.setText(e.target.value)}
             className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
           />
         </div>
 
-        {searching && (
+        {search.searching && (
           <div className="mt-3 flex flex-col items-center gap-1">
             <Loader2 className="size-5 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">Buscando...</p>
           </div>
         )}
 
-        {searchResults.length > 0 && (
+        {search.failed && <button className="mt-3 text-primary" onClick={() => search.retry()}>Tentar novamente</button>}
+        {search.results.length > 0 && (
           <div className="mt-3">
             <p className="mb-2 text-sm font-medium text-muted-foreground">
-              Resultados da busca ({searchResults.length})
+              Resultados da busca ({search.results.length})
             </p>
             <div className="flex flex-col gap-2">
-              {searchResults.map((user) => (
+              {search.results.map((user) => (
                 <button
                   key={user.id}
                   onClick={() => handleAddLeader(user.id)}
@@ -75,12 +73,17 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
                     fallbackClassName="bg-primary text-primary-foreground font-bold"
                   />
                   <div className="flex-1">
-                    <p className="font-medium">{user.full_name}</p>
+                    <p className="font-medium">{user.full_name || "Sem nome"}</p>
                     {user.email && <p className="text-sm text-muted-foreground">{user.email}</p>}
                   </div>
                   <UserPlus className="size-5 text-primary" />
                 </button>
               ))}
+              {search.hasMore && (
+                <button disabled={search.loadingMore} className="p-2 text-primary" onClick={() => search.loadMore()}>
+                  {search.loadingMore ? "Carregando..." : "Ver mais"}
+                </button>
+              )}
             </div>
           </div>
         )}

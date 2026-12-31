@@ -16,6 +16,8 @@ export function useOnboarding() {
 
   const [departments, setDepartments] = useState<OnboardingDepartment[]>([])
   const [subDepartments, setSubDepartments] = useState<OnboardingDepartment[]>([])
+  const [pendingDepartment, setPendingDepartment] = useState<string | null>(null)
+  const [notice, setNotice] = useState("")
   const [functions, setFunctions] = useState<OnboardingFunctionItem[]>([])
 
   const [phone, setPhone] = useState("")
@@ -29,21 +31,17 @@ export function useOnboarding() {
 
   const [modalConfig, setModalConfig] = useState<Omit<FeedbackModalProps, "onClose">>({
     visible: false,
-    type: "success",
+    type: "error",
     title: "",
     message: "",
   })
 
-  const showModal = (type: "success" | "error", title: string, message: string) => {
+  const showModal = (type: "error", title: string, message: string) => {
     setModalConfig({ visible: true, type, title, message })
   }
 
   const handleCloseModal = () => {
     setModalConfig((prev) => ({ ...prev, visible: false }))
-    if (modalConfig.type === "success") {
-      router.replace("/")
-      router.refresh()
-    }
   }
 
   const handleDateChange = (text: string) => {
@@ -66,6 +64,60 @@ export function useOnboarding() {
     setPhone(formatted)
   }
 
+  // Returns the pending request, or opens the app once a leader has approved it.
+  const loadStatus = async (userId: string) => {
+    // Approval swaps the request for a membership, so read the request first or both can look missing.
+    const { data: request } = await supabase.from("department_join_requests").select("departments(name)")
+      .eq("user_id", userId).maybeSingle().throwOnError()
+    const { data: member } = await supabase.from("department_members").select("id")
+      .eq("user_id", userId).limit(1).throwOnError()
+    if (member.length) {
+      router.replace("/")
+      router.refresh()
+      return "member"
+    }
+    setPendingDepartment(request?.departments?.name ?? null)
+    return request ? "pending" : "none"
+  }
+
+  const checkApproval = async () => {
+    setSaving(true)
+    setNotice("")
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return router.replace("/login")
+      const status = await loadStatus(user.id)
+      if (status === "pending") setNotice("Seu pedido ainda está aguardando aprovação.")
+      if (status === "none") {
+        setStep(1)
+        showModal("error", "Pedido não aprovado", "Fale com o líder ou escolha outro departamento.")
+      }
+    } catch {
+      setNotice("Não foi possível verificar. Tente novamente.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const cancelRequest = async () => {
+    setSaving(true)
+    setNotice("")
+    const { data: { user } } = await supabase.auth.getUser()
+    const { error } = await supabase.from("department_join_requests").delete().eq("user_id", user?.id ?? "")
+    if (error) setNotice("Não foi possível cancelar. Tente novamente.")
+    else {
+      setPendingDepartment(null)
+      setStep(1)
+    }
+    setSaving(false)
+  }
+
+  const signOut = async () => {
+    await supabase.auth.signOut()
+    router.replace("/login")
+    router.refresh()
+  }
+
   useEffect(() => {
     const loadRootDepartments = async () => {
       try {
@@ -79,6 +131,7 @@ export function useOnboarding() {
           .is("parent_id", null)
           .order("name")
         if (depts) setDepartments(depts)
+        await loadStatus(user.id)
       } finally {
         setLoading(false)
       }
@@ -200,28 +253,16 @@ export function useOnboarding() {
 
       if (profileError) throw profileError
 
-      const { data: memberData, error: memberError } = await supabase
-        .from("department_members")
-        .insert({
-          user_id: user.id,
-          department_id: finalDeptId,
-          dept_role: "member",
-        })
-        .select()
-        .single()
+      const { error: requestError } = await supabase.from("department_join_requests").insert({
+        user_id: user.id,
+        department_id: finalDeptId,
+        function_ids: selectedFunctions,
+      })
 
-      if (memberError) throw memberError
+      if (requestError) throw requestError
 
-      const functionsToInsert = selectedFunctions.map((funcId) => ({
-        member_id: memberData.id as string,
-        function_id: funcId,
-      }))
-
-      const { error: funcError } = await supabase.from("member_functions").insert(functionsToInsert)
-
-      if (funcError) throw funcError
-
-      showModal("success", "Bem-vindo!", "Seu cadastro foi concluído com sucesso.")
+      setNotice("")
+      setPendingDepartment((selectedSubDepartment ?? selectedDepartment)!.name)
     } catch (error) {
       showModal("error", "Erro", error instanceof Error ? error.message : "Falha ao salvar dados.")
     } finally {
@@ -232,6 +273,11 @@ export function useOnboarding() {
   return {
     loading,
     saving,
+    pendingDepartment,
+    notice,
+    checkApproval,
+    cancelRequest,
+    signOut,
     step,
     departments,
     subDepartments,

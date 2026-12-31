@@ -4,7 +4,7 @@ import { use } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2, Plus, Settings, Trash2, Users, X } from "lucide-react"
 import { useDepartmentSettings } from "@/features/departments/useDepartmentSettings"
-import { ConfirmModal } from "@/components/ConfirmModal"
+import { ConfirmModal } from "@/components/on-demand-modals"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { MemberLink as Link } from "@/components/nav/member-link"
 import { Bell, ChevronRight, LogOut, Moon, Sun, User } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { useSettings } from "@/features/settings/useSettings"

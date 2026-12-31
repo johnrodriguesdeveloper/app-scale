@@ -2,8 +2,11 @@
 
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createClient } from "@/lib/supabase/client"
-import type { DepartmentLeader, LeaderSearchResult } from "@/types/department-leaders"
+import { fetchContacts } from "@/lib/contacts"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
+import { invalidateDepartments } from "./invalidate"
+import { useProfileSearch } from "./useProfileSearch"
+import type { DepartmentLeader } from "@/types/department-leaders"
 
 interface LeadersData {
   leaders: DepartmentLeader[]
@@ -14,9 +17,7 @@ async function fetchLeadersData(
   supabase: ReturnType<typeof createClient>,
   departmentId: string
 ): Promise<LeadersData> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
 
   const [profileRes, leadersRes] = await Promise.all([
     user
@@ -24,13 +25,17 @@ async function fetchLeadersData(
       : Promise.resolve({ data: null }),
     supabase
       .from("department_leaders")
-      .select("id, user_id, profiles:user_id(id, full_name, email, avatar_url)")
+      .select("id, user_id, profiles:user_id(id, full_name, avatar_url)")
       .eq("department_id", departmentId)
       .order("created_at", { ascending: false }),
   ])
 
+  const contacts = await fetchContacts((leadersRes.data || []).map((leader) => leader.user_id))
   return {
-    leaders: (leadersRes.data as unknown as DepartmentLeader[]) || [],
+    leaders: (leadersRes.data || []).map((leader) => ({
+      ...leader,
+      profiles: { ...leader.profiles, email: contacts.get(leader.user_id)?.email },
+    })) as DepartmentLeader[],
     currentOrgId: profileRes.data?.organization_id ?? null,
   }
 }
@@ -39,8 +44,6 @@ export function useDepartmentLeaders(departmentId: string | undefined) {
   const supabase = createClient()
   const queryClient = useQueryClient()
   const queryKey = ["department-leaders", departmentId]
-
-  const [searchText, setSearchText] = useState("")
 
   const [confirmModalVisible, setConfirmModalVisible] = useState(false)
   const [confirmConfig, setConfirmConfig] = useState({
@@ -57,30 +60,10 @@ export function useDepartmentLeaders(departmentId: string | undefined) {
   })
 
   const leaders = data?.leaders ?? []
-  const currentOrgId = data?.currentOrgId ?? null
 
-  const { data: searchResults = [], isFetching: searching } = useQuery({
-    queryKey: ["leader-search", currentOrgId, searchText],
-    queryFn: async (): Promise<LeaderSearchResult[]> => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, full_name, email, avatar_url")
-        .eq("organization_id", currentOrgId!)
-        .ilike("full_name", `%${searchText}%`)
-        .neq("org_role", "master")
-        .limit(10)
+  const search = useProfileSearch(departmentId ?? "", "leader", true, data?.currentOrgId)
 
-      if (error) throw error
-
-      const leaderUserIds = leaders.map((leader) => leader.user_id)
-      return ((data || []) as unknown as LeaderSearchResult[]).filter(
-        (u) => !leaderUserIds.includes(u.id)
-      )
-    },
-    enabled: searchText.length >= 3 && !!currentOrgId,
-  })
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey })
+  const invalidate = () => invalidateDepartments(queryClient)
 
   const addLeaderMutation = useMutation({
     mutationFn: async (userId: string) => {
@@ -95,7 +78,7 @@ export function useDepartmentLeaders(departmentId: string | undefined) {
       }
     },
     onSuccess: () => {
-      setSearchText("")
+      search.setText("")
       invalidate()
     },
     onError: (error) => {
@@ -136,14 +119,11 @@ export function useDepartmentLeaders(departmentId: string | undefined) {
 
   return {
     leaders,
-    searchResults,
-    searchText,
+    search,
     loading,
-    searching,
     confirmModalVisible,
     setConfirmModalVisible,
     confirmConfig,
-    searchUsers: (text: string) => setSearchText(text),
     handleAddLeader: (userId: string) => addLeaderMutation.mutateAsync(userId),
     requestRemoveLeader,
     executeRemoveLeader,

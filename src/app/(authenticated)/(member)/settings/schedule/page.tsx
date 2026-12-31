@@ -4,8 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, CalendarDays, Edit2, Loader2, Plus, Trash2 } from "lucide-react"
 import { useSchedule } from "@/features/settings/useSchedule"
-import { ScheduleFormModal } from "@/features/settings/ScheduleFormModal"
-import { ConfirmModal } from "@/components/ConfirmModal"
+import { ConfirmModal, ScheduleFormModal } from "@/components/on-demand-modals"
 import type { ServiceDay } from "@/types/schedule"
 
 const weekDaysLabel = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]

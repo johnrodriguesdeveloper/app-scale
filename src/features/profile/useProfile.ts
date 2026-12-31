@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createClient } from "@/lib/supabase/client"
+import { fetchContacts } from "@/lib/contacts"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import type { FeedbackModalProps } from "@/types/ui"
 import type { UserProfile } from "@/types/profile"
 import { resizeImage } from "@/lib/image"
@@ -14,19 +15,15 @@ const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const queryKey = ["profile"]
 
 async function fetchProfile(supabase: ReturnType<typeof createClient>): Promise<UserProfile | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return null
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("full_name, avatar_url, phone, birth_date")
-    .eq("user_id", user.id)
-    .single()
-
-  if (error) throw error
-  return data
+  const [{ data }, contacts] = await Promise.all([
+    supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).single().throwOnError(),
+    fetchContacts([user.id]),
+  ])
+  const own = contacts.get(user.id)
+  return { ...data, phone: own?.phone ?? null, birth_date: own?.birth_date ?? null }
 }
 
 export function useProfile() {
@@ -98,9 +95,7 @@ export function useProfile() {
         throw new Error("O nome não pode ficar em branco.")
       }
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const user = await getSessionUser(supabase)
       if (!user) return
 
       let isoDate: string | null = null
@@ -142,9 +137,7 @@ export function useProfile() {
         throw new Error("A imagem deve ter no máximo 8MB.")
       }
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const user = await getSessionUser(supabase)
       if (!user) return
 
       const resized = await resizeImage(file)

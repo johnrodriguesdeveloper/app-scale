@@ -8,10 +8,3 @@ export interface DepartmentLeader {
     avatar_url?: string | null
   }
 }
-
-export interface LeaderSearchResult {
-  id: string
-  full_name: string
-  email?: string | null
-  avatar_url?: string | null
-}

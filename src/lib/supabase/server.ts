@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { cache } from "react"
 import type { Database } from "@/types/database"
 
 export async function createClient() {
@@ -26,3 +28,11 @@ export async function createClient() {
     }
   )
 }
+
+// Layouts and pages of one request share a single check with the auth server.
+export const getAuthenticatedClient = cache(async () => {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect("/login")
+  return { supabase, user }
+})

@@ -1,9 +1,10 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createClient } from "@/lib/supabase/client"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
-import type { DepartmentFunction, DepartmentMember, Profile } from "@/types/department"
+import { invalidateDepartments } from "./invalidate"
+import type { DepartmentFunction, DepartmentMember } from "@/types/department"
 
 interface MemberListData {
   members: DepartmentMember[]
@@ -16,11 +17,9 @@ async function fetchMemberListData(
   supabase: ReturnType<typeof createClient>,
   departmentId: string
 ): Promise<MemberListData> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
 
-  const [profileRes, leadersRes, membersRes, functionsRes] = await Promise.all([
+  const [profileRes, leadersRes, membersRes, functionsRes, isLeader] = await Promise.all([
     user
       ? supabase.from("profiles").select("org_role").eq("user_id", user.id).single()
       : Promise.resolve({ data: null }),
@@ -28,14 +27,14 @@ async function fetchMemberListData(
     supabase
       .from("department_members")
       .select(
-        "id, user_id, dept_role, profiles(full_name, avatar_url, email), member_functions(department_functions(id, name))"
+        "id, user_id, dept_role, profiles(full_name, avatar_url), member_functions(department_functions(id, name))"
       )
       .eq("department_id", departmentId),
     supabase.from("department_functions").select("id, name").eq("department_id", departmentId).order("name"),
+    user ? isLeaderOfDepartmentChain(supabase, user.id, departmentId) : false,
   ])
 
   const isGlobalAdmin = profileRes.data?.org_role === "admin" || profileRes.data?.org_role === "master"
-  const isLeader = user && !isGlobalAdmin ? await isLeaderOfDepartmentChain(supabase, user.id, departmentId) : false
   const leaderIds = leadersRes.data?.map((l) => l.user_id) || []
 
   const members = ((membersRes.data as unknown as DepartmentMember[]) || []).sort((a, b) => {
@@ -54,37 +53,18 @@ async function fetchMemberListData(
   }
 }
 
-async function fetchAvailableProfiles(
-  supabase: ReturnType<typeof createClient>,
-  departmentId: string
-): Promise<Profile[]> {
-  const { data: allProfiles } = await supabase.from("profiles").select("id, full_name, email").order("full_name")
-  const { data: existing } = await supabase
-    .from("department_members")
-    .select("user_id")
-    .eq("department_id", departmentId)
-  const existingIds = existing?.map((m) => m.user_id) || []
-  return (allProfiles || []).filter((p) => !existingIds.includes(p.id)) as Profile[]
+export function memberListQuery(departmentId: string) {
+  return queryOptions({
+    queryKey: ["member-list", departmentId],
+    queryFn: () => fetchMemberListData(createClient(), departmentId),
+  })
 }
 
 export function useMemberList(departmentId: string | undefined) {
   const supabase = createClient()
   const queryClient = useQueryClient()
-  const queryKey = ["member-list", departmentId]
-
-  const { data, isLoading: loading } = useQuery({
-    queryKey,
-    queryFn: () => fetchMemberListData(supabase, departmentId!),
-    enabled: !!departmentId,
-  })
-
-  const { data: availableProfiles = [], refetch: refetchAvailableProfiles } = useQuery({
-    queryKey: ["available-profiles", departmentId],
-    queryFn: () => fetchAvailableProfiles(supabase, departmentId!),
-    enabled: false,
-  })
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey })
+  const { data, isLoading: loading } = useQuery({ ...memberListQuery(departmentId!), enabled: !!departmentId })
+  const invalidate = () => invalidateDepartments(queryClient)
 
   const addMemberMutation = useMutation({
     mutationFn: async ({ userId, functionIds }: { userId: string; functionIds: string[] }) => {
@@ -153,9 +133,7 @@ export function useMemberList(departmentId: string | undefined) {
     departmentLeaders: data?.departmentLeaders ?? [],
     loading,
     canEdit: data?.canEdit ?? false,
-    availableProfiles,
     availableFunctions: data?.availableFunctions ?? [],
-    loadAvailableProfiles: () => refetchAvailableProfiles(),
     addMember: (userId: string, functionIds: string[]) =>
       addMemberMutation.mutateAsync({ userId, functionIds }),
     addFunctionsToMember: (memberId: string, functionIds: string[]) =>

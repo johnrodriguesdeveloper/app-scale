@@ -1,17 +1,19 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { CheckSquare, Loader2, Search, Square } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { QueryError } from "@/components/query-error"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import type { DepartmentFunction, Profile } from "@/types/department"
+import { useProfileSearch } from "./useProfileSearch"
+import type { DepartmentFunction } from "@/types/department"
 
 interface AddMemberModalProps {
   visible: boolean
   mode: "add_member" | "add_function"
-  availableProfiles: Profile[]
+  departmentId: string
   availableFunctions: DepartmentFunction[]
   onClose: () => void
   onSaveMember: (userId: string, functionIds: string[]) => Promise<void>
@@ -21,32 +23,18 @@ interface AddMemberModalProps {
 export function AddMemberModal({
   visible,
   mode,
-  availableProfiles,
+  departmentId,
   availableFunctions,
   onClose,
   onSaveMember,
   onSaveFunctions,
 }: AddMemberModalProps) {
-  const [step, setStep] = useState(1)
-  const [searchText, setSearchText] = useState("")
+  const [step, setStep] = useState(mode === "add_member" ? 1 : 2)
+  const search = useProfileSearch(departmentId, "member", visible && mode === "add_member" && step === 1)
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
   const [selectedFunctionIds, setSelectedFunctionIds] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState("")
-
-  useEffect(() => {
-    if (visible) {
-      setStep(mode === "add_member" ? 1 : 2)
-      setSearchText("")
-      setSelectedProfileId(null)
-      setSelectedFunctionIds([])
-      setErrorMsg("")
-    }
-  }, [visible, mode])
-
-  const filteredProfiles = availableProfiles.filter((p) =>
-    p.full_name.toLowerCase().includes(searchText.toLowerCase())
-  )
 
   const toggleFunction = (id: string) => {
     setSelectedFunctionIds((prev) =>
@@ -106,17 +94,21 @@ export function AddMemberModal({
               <div className="mb-4 flex items-center gap-3 rounded-xl border border-input bg-muted/30 px-4 py-1">
                 <Search className="size-4 text-muted-foreground" />
                 <Input
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
+                  value={search.text}
+                  onChange={(e) => search.setText(e.target.value)}
                   placeholder="Buscar por nome..."
                   className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
                 />
               </div>
               <div className="flex flex-col gap-2">
-                {filteredProfiles.length === 0 && (
+                {search.failed ? (
+                  <QueryError retry={() => void search.retry()} />
+                ) : search.searching ? (
+                  <Loader2 className="mx-auto my-4 size-6 animate-spin text-primary" />
+                ) : search.results.length === 0 && (
                   <p className="p-4 text-center text-muted-foreground">Nenhum usuário encontrado.</p>
                 )}
-                {filteredProfiles.map((item) => (
+                {search.results.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => setSelectedProfileId(item.id)}
@@ -133,11 +125,16 @@ export function AddMemberModal({
                         selectedProfileId === item.id && "text-primary"
                       )}
                     >
-                      {item.full_name}
+                      {item.full_name || "Sem nome"}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">{item.email}</p>
                   </button>
                 ))}
+                {search.hasMore && (
+                  <button disabled={search.loadingMore} className="p-2 text-primary" onClick={() => search.loadMore()}>
+                    {search.loadingMore ? "Carregando..." : "Ver mais"}
+                  </button>
+                )}
               </div>
             </>
           )}

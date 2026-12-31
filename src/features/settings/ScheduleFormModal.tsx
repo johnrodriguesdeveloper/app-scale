@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Loader2 } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -19,18 +19,10 @@ interface ScheduleFormModalProps {
 const daysOfWeek = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 
 export function ScheduleFormModal({ visible, editingDay, onClose, onSave }: ScheduleFormModalProps) {
-  const [selectedDay, setSelectedDay] = useState(0)
-  const [eventName, setEventName] = useState("")
+  const [selectedDay, setSelectedDay] = useState(editingDay?.day_of_week ?? 0)
+  const [eventName, setEventName] = useState(editingDay?.name ?? "")
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState("")
-
-  useEffect(() => {
-    if (visible) {
-      setSelectedDay(editingDay ? editingDay.day_of_week : 0)
-      setEventName(editingDay ? editingDay.name || "" : "")
-      setErrorMsg("")
-    }
-  }, [visible, editingDay])
 
   const handleSave = async () => {
     setSaving(true)

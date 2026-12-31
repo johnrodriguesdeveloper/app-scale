@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Calendar, CheckCircle, CheckSquare, ChevronRight, Loader2, Phone, Square } from "lucide-react"
+import { ArrowLeft, Calendar, CheckCircle, CheckSquare, ChevronRight, Clock, Loader2, Phone, Square } from "lucide-react"
 import { IconInput } from "@/components/form/icon-input"
 import { Button } from "@/components/ui/button"
 import { FeedbackModal } from "@/components/FeedbackModal"
@@ -11,6 +11,11 @@ export default function OnboardingPage() {
   const {
     loading,
     saving,
+    pendingDepartment,
+    notice,
+    checkApproval,
+    cancelRequest,
+    signOut,
     step,
     departments,
     subDepartments,
@@ -38,6 +43,33 @@ export default function OnboardingPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (pendingDepartment !== null) {
+    return (
+      <div className="mx-auto flex max-w-xl flex-col items-center p-6 pt-24 text-center">
+        <div className="mb-6 flex size-16 items-center justify-center rounded-full bg-warning/10">
+          <Clock className="size-8 text-warning" />
+        </div>
+        <h1 className="mb-2 text-3xl font-bold">Aguardando aprovação</h1>
+        <p className="text-lg text-muted-foreground">
+          Seu pedido para entrar em <span className="font-bold text-foreground">{pendingDepartment}</span> foi
+          enviado. Um líder precisa aprovar antes de você usar o app.
+        </p>
+        <p role="status" className="mt-4 min-h-5 text-sm font-medium text-warning">{notice}</p>
+        <div className="mt-6 flex w-full flex-col gap-3">
+          <Button size="lg" disabled={saving} onClick={checkApproval}>
+            {saving ? <Loader2 className="size-5 animate-spin" /> : "Verificar aprovação"}
+          </Button>
+          <Button size="lg" variant="outline" disabled={saving} onClick={cancelRequest}>
+            Cancelar pedido
+          </Button>
+          <Button size="lg" variant="ghost" disabled={saving} onClick={signOut}>
+            Sair
+          </Button>
+        </div>
       </div>
     )
   }
@@ -201,7 +233,7 @@ export default function OnboardingPage() {
             ) : (
               <>
                 <CheckCircle className="size-5" />
-                Concluir
+                Enviar pedido
               </>
             )}
           </Button>

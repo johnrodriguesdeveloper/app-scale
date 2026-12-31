@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { createClient } from "@/lib/supabase/client"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import type { FeedbackModalProps } from "@/types/ui"
 
 interface CreateDepartmentContext {
@@ -12,9 +12,7 @@ interface CreateDepartmentContext {
 }
 
 async function fetchContext(supabase: ReturnType<typeof createClient>): Promise<CreateDepartmentContext> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser(supabase)
   if (!user) return { organizationId: null, isMaster: false }
 
   const { data: profile } = await supabase

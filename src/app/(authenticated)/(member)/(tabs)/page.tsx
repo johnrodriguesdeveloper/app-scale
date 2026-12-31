@@ -1,13 +1,12 @@
-import Link from "next/link"
-import { Calendar, ChevronRight, Clock, MapPin } from "lucide-react"
+import { MemberLink as Link } from "@/components/nav/member-link"
+import { Calendar, ChevronRight, Clock, MapPin, UserPlus } from "lucide-react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { createClient } from "@/lib/supabase/server"
+import { getAuthenticatedClient } from "@/lib/supabase/server"
 import { getTodayDateStr } from "@/lib/today"
 import { NotificationShortcut } from "@/components/nav/notification-shortcut"
 import { BirthdayCard } from "@/components/home/birthday-card"
 import { MemberAvatar } from "@/components/MemberAvatar"
-import type { BirthdayPerson } from "@/types/birthday"
 
 function formatScaleDate(dateString: string) {
   try {
@@ -18,72 +17,29 @@ function formatScaleDate(dateString: string) {
 }
 
 export default async function HomePage() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, avatar_url, organization_id")
-    .eq("user_id", user!.id)
-    .single()
+  const { supabase, user } = await getAuthenticatedClient()
+  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }] = await Promise.all([
+    supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).single(),
+    supabase
+      .from("rosters")
+      .select("schedule_date, department_functions(name), departments(name), department_members!inner(user_id)")
+      .eq("department_members.user_id", user.id)
+      .gte("schedule_date", getTodayDateStr())
+      .order("schedule_date", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    // Names only: the phone comes empty for anyone the user may not contact.
+    supabase.rpc("birthdays_today"),
+    // Leaders and admins only see requests they can answer.
+    supabase.from("department_join_requests").select("department_id, departments(name)").neq("user_id", user.id),
+  ])
 
   const userName = profile?.full_name?.split(" ")[0] || "Membro"
   const avatarUrl = profile?.avatar_url
-
-  const { data: memberRecords } = await supabase
-    .from("department_members")
-    .select("id")
-    .eq("user_id", user!.id)
-
-  const memberIds = (memberRecords ?? []).map((m) => m.id).filter((id): id is string => !!id)
-  const today = getTodayDateStr()
-
-  const { data: nextScale } = memberIds.length
-    ? await supabase
-        .from("rosters")
-        .select("schedule_date, department_functions(name), departments(name), service_days(name)")
-        .in("member_id", memberIds)
-        .gte("schedule_date", today)
-        .order("schedule_date", { ascending: true })
-        .limit(1)
-        .maybeSingle()
-    : { data: null }
-
-  const monthDay = today.slice(5)
-
-  const { data: orgProfiles } = profile?.organization_id
-    ? await supabase
-        .from("profiles")
-        .select("user_id, full_name, phone, birth_date")
-        .eq("organization_id", profile.organization_id)
-        .not("birth_date", "is", null)
-    : { data: null }
-
-  // birth_date is a Postgres `date` column; PostgREST's LIKE doesn't support it, so match month/day in JS.
-  const birthdayProfiles = (orgProfiles ?? []).filter((p) => p.birth_date?.slice(5) === monthDay)
-
-  const birthdayUserIds = (birthdayProfiles ?? []).map((p) => p.user_id)
-
-  const { data: birthdayMemberships } = birthdayUserIds.length
-    ? await supabase.from("department_members").select("user_id, departments(name)").in("user_id", birthdayUserIds)
-    : { data: null }
-
-  const departmentByUserId = new Map<string, string>()
-  for (const membership of birthdayMemberships ?? []) {
-    if (!departmentByUserId.has(membership.user_id) && membership.departments?.name) {
-      departmentByUserId.set(membership.user_id, membership.departments.name)
-    }
+  const pending = new Map<string, { name?: string; count: number }>()
+  for (const { department_id, departments } of requests ?? []) {
+    pending.set(department_id, { name: departments?.name, count: (pending.get(department_id)?.count ?? 0) + 1 })
   }
-
-  const birthdayPeople: BirthdayPerson[] = (birthdayProfiles ?? []).map((p) => ({
-    user_id: p.user_id,
-    full_name: p.full_name || "Membro",
-    phone: p.phone,
-    department_name: departmentByUserId.get(p.user_id) ?? null,
-  }))
 
   return (
     <div className="pb-10">
@@ -99,7 +55,22 @@ export default async function HomePage() {
       </div>
 
       <div className="flex flex-col gap-4 px-6">
-        <BirthdayCard people={birthdayPeople} />
+        <BirthdayCard people={birthdayPeople ?? []} />
+
+        {[...pending].map(([id, { name, count }]) => (
+          <Link
+            key={id}
+            href={`/departments/${id}/members`}
+            className="flex items-center rounded-3xl border border-warning/30 bg-warning/10 p-5 shadow-sm"
+          >
+            <UserPlus className="mr-4 size-6 shrink-0 text-warning" />
+            <div className="flex-1">
+              <p className="font-bold">{count === 1 ? "1 pedido de entrada" : `${count} pedidos de entrada`}</p>
+              <p className="text-sm text-muted-foreground">{name}</p>
+            </div>
+            <ChevronRight className="size-5 text-muted-foreground" />
+          </Link>
+        ))}
 
         <Link
           href="/my-scales"
