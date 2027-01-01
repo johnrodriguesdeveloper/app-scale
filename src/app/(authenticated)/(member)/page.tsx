@@ -1,6 +1,6 @@
 import { addDays, format, parseISO, subMonths } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { Car, CircleCheck, Search, UserPlus, Users } from "lucide-react"
+import { Camera, Car, CircleCheck, Search, UserPlus, Users } from "lucide-react"
 import { BirthdayCard } from "@/components/home/birthday-card"
 import { MemberAvatar } from "@/components/MemberAvatar"
 import { MemberLink as Link } from "@/components/nav/member-link"
@@ -137,6 +137,9 @@ export default async function HomePage() {
               detail={`${name}, próximos ${OPEN_SPOTS_DAYS} dias`}
             />
           ))}
+          {profile && !profile.avatar_url && (
+            <LinkRow href="/profile" icon={Camera} title="Coloque sua foto" detail="Assim a equipe reconhece você com mais facilidade" />
+          )}
           <NotificationShortcut isLeader={!!leads?.length} />
         </List>
       </div>

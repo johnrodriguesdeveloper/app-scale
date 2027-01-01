@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { fetchContacts } from "@/lib/contacts"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
@@ -31,6 +32,7 @@ async function fetchProfile(supabase: ReturnType<typeof createClient>): Promise<
 export function useProfile() {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const router = useRouter()
 
   const { data: profile, isLoading: loading } = useQuery({
     queryKey,
@@ -161,6 +163,8 @@ export function useProfile() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey })
+      // The home page stops asking for a photo, also when reached with the back button.
+      router.refresh()
     },
     onError: (error) => {
       showModal(
