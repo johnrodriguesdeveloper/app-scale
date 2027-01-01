@@ -470,16 +470,19 @@ export type Database = {
       }
       member_vehicles: {
         Row: {
+          extra_plates: string[]
           plate: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          extra_plates?: string[]
           plate?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          extra_plates?: string[]
           plate?: string | null
           updated_at?: string
           user_id?: string

@@ -2,10 +2,11 @@
 
 import { useRef } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Calendar, Camera, Car, Loader2, LogOut, Phone, User } from "lucide-react"
+import { ArrowLeft, Calendar, Camera, Loader2, LogOut, Phone, User } from "lucide-react"
 import { IconInput } from "@/components/form/icon-input"
 import { FeedbackModal } from "@/components/FeedbackModal"
 import { MemberAvatar } from "@/components/MemberAvatar"
+import { PlateFields } from "@/features/vehicles/PlateFields"
 import { useProfile } from "@/features/profile/useProfile"
 
 export default function ProfilePage() {
@@ -20,8 +21,8 @@ export default function ProfilePage() {
     setEditingName,
     editingPhone,
     editingBirthDate,
-    editingPlate,
-    handlePlateChange,
+    editingPlates,
+    setEditingPlates,
     modalConfig,
     handleDateChange,
     handlePhoneChange,
@@ -143,15 +144,7 @@ export default function ProfilePage() {
               <label htmlFor="profile-plate" className="mb-2 block text-sm font-medium text-muted-foreground">
                 Placa do carro
               </label>
-              <IconInput
-                id="profile-plate"
-                icon={Car}
-                placeholder="ABC1D23"
-                value={editingPlate}
-                onChange={(e) => handlePlateChange(e.target.value)}
-                autoComplete="off"
-                autoCapitalize="characters"
-              />
+              <PlateFields id="profile-plate" plates={editingPlates} onChange={setEditingPlates} />
               <p className="mt-1 text-xs text-muted-foreground">
                 Deixe em branco se não tiver carro. Só a coordenação e os líderes do Diaconato e a administração podem
                 consultar. Eles veem seu nome, a placa e o WhatsApp.

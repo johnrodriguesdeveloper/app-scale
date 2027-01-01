@@ -34,7 +34,7 @@ export default async function HomePage() {
     // Leaders and admins only see requests they can answer.
     supabase.from("department_join_requests").select("department_id, departments(name)").neq("user_id", user.id),
     supabase.from("department_leaders").select("id").eq("user_id", user.id).limit(1),
-    supabase.from("member_vehicles").select("plate").eq("user_id", user.id).maybeSingle(),
+    supabase.from("member_vehicles").select("plate, extra_plates").eq("user_id", user.id).maybeSingle(),
     supabase.rpc("can_search_plates"),
     supabase.rpc("profile_contacts", { p_user_ids: [user.id] }),
   ])
@@ -80,7 +80,7 @@ export default async function HomePage() {
 
         <CarCard
           answered={!!vehicle.error || (!!vehicle.data && !(vehicle.data.plate && needsPhone))}
-          savedPlate={vehicle.data?.plate ?? ""}
+          savedPlates={vehicle.data?.plate ? [vehicle.data.plate, ...vehicle.data.extra_plates] : []}
           needsPhone={needsPhone}
         />
 

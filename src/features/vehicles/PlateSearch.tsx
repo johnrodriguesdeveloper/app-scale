@@ -84,7 +84,7 @@ export function PlateSearch() {
           <p className="text-center text-sm text-muted-foreground">Nenhuma placa cadastrada com “{term}”.</p>
         ) : (
           data.map((car) => (
-            <div key={car.visitor_id ?? car.user_id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div key={`${car.visitor_id ?? car.user_id} ${car.plate}`} className="rounded-xl border border-border bg-card p-4 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 wrap-anywhere">
                   <p className="text-lg font-bold">{car.full_name}</p>

@@ -3,12 +3,13 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
-import { Car, Loader2 } from "lucide-react"
+import { Car, Loader2, Phone } from "lucide-react"
+import { IconInput } from "@/components/form/icon-input"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { formatPhone } from "@/lib/phone"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
-import { cleanPlate, savePlate } from "./plate"
+import { PlateFields } from "./PlateFields"
+import { savePlates } from "./plate"
 
 async function savePhone(phone: string) {
   if (phone.length < 14) throw new Error("Preencha o WhatsApp com DDD.")
@@ -22,27 +23,28 @@ async function savePhone(phone: string) {
 // Shown on the home page until the person answers, and while someone with a plate has no phone. Later changes happen in the profile.
 export function CarCard({
   answered,
-  savedPlate,
+  savedPlates,
   needsPhone,
 }: {
   answered: boolean
-  savedPlate: string
+  savedPlates: string[]
   needsPhone: boolean
 }) {
   const router = useRouter()
+  const hasPlate = savedPlates.length > 0
   const queryClient = useQueryClient()
-  const [step, setStep] = useState<"ask" | "plate" | "done">(savedPlate ? "plate" : "ask")
-  const [plate, setPlate] = useState(savedPlate)
+  const [step, setStep] = useState<"ask" | "plate" | "done">(hasPlate ? "plate" : "ask")
+  const [plates, setPlates] = useState(hasPlate ? savedPlates : [""])
   const [phone, setPhone] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
-  const save = async (value: string) => {
+  const save = async (value: string[]) => {
     setSaving(true)
     setError("")
     try {
-      if (value && needsPhone) await savePhone(phone)
-      await savePlate(value)
+      if (value.length && needsPhone) await savePhone(phone)
+      await savePlates(value)
       void queryClient.invalidateQueries({ queryKey: ["profile"] })
       setStep("done")
       // Otherwise going back to the home page would ask again.
@@ -61,7 +63,7 @@ export function CarCard({
       <div className="flex items-center gap-3">
         <Car className="size-6 shrink-0 text-primary" />
         <h2 className="text-lg font-bold">
-          {step === "done" ? "Obrigado!" : savedPlate && step === "plate" ? "Falta o seu WhatsApp" : "Você tem carro?"}
+          {step === "done" ? "Obrigado!" : hasPlate && step === "plate" ? "Falta o seu WhatsApp" : "Você tem carro?"}
         </h2>
       </div>
 
@@ -76,7 +78,7 @@ export function CarCard({
           <Button size="lg" className="flex-1" disabled={saving} onClick={() => setStep("plate")}>
             Sim
           </Button>
-          <Button size="lg" variant="outline" className="flex-1" disabled={saving} onClick={() => save("")}>
+          <Button size="lg" variant="outline" className="flex-1" disabled={saving} onClick={() => save([])}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : "Não"}
           </Button>
         </div>
@@ -87,35 +89,27 @@ export function CarCard({
           className="mt-2"
           onSubmit={(event) => {
             event.preventDefault()
-            save(plate)
+            save(plates)
           }}
         >
           <label htmlFor="car-plate" className="text-sm text-muted-foreground">
             Coloque a placa para ajudar o Diaconato a encontrar você se precisar falar sobre o carro.
           </label>
-          <Input
-            id="car-plate"
-            autoFocus={!savedPlate}
-            required
-            autoComplete="off"
-            autoCapitalize="characters"
-            placeholder="ABC1D23"
-            className="mt-3 h-12 bg-background text-center text-lg font-bold tracking-widest"
-            value={plate}
-            onChange={(event) => setPlate(cleanPlate(event.target.value))}
-          />
+          <div className="mt-3">
+            <PlateFields id="car-plate" required autoFocus={!hasPlate} plates={plates} onChange={setPlates} />
+          </div>
           {needsPhone && (
             <div className="mt-3">
-              <label htmlFor="car-phone" className="text-sm text-muted-foreground">
+              <label htmlFor="car-phone" className="mb-2 block text-sm text-muted-foreground">
                 Seu WhatsApp, para o Diaconato chamar você
               </label>
-              <Input
+              <IconInput
                 id="car-phone"
+                icon={Phone}
                 type="tel"
                 required
                 autoComplete="tel-national"
                 placeholder="(DD) 99999-9999"
-                className="mt-2 h-12 bg-background text-center text-lg font-bold"
                 value={phone}
                 onChange={(event) => setPhone(formatPhone(event.target.value))}
               />
