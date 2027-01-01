@@ -1,13 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { Loader2, MessageCircle } from "lucide-react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Loader2, MessageCircle, Plus, Trash } from "lucide-react"
+import { ConfirmModal } from "@/components/on-demand-modals"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { QueryError } from "@/components/query-error"
 import { createClient } from "@/lib/supabase/client"
 import { cleanPlate } from "./plate"
+import { VisitorCarForm } from "./VisitorCarForm"
 
 function whatsAppLink(phone: string, name: string, plate: string) {
   const message = `Olá, ${name.split(" ")[0]}! Aqui é do Diaconato. Precisamos falar com você sobre o seu carro, placa ${plate}.`
@@ -15,7 +17,11 @@ function whatsAppLink(phone: string, name: string, plate: string) {
 }
 
 export function PlateSearch() {
+  const queryClient = useQueryClient()
   const [term, setTerm] = useState("")
+  const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState({ visible: false, id: "", name: "", plate: "" })
+  const [deleting, setDeleting] = useState(false)
   const enabled = term.length >= 3
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["plates", term],
@@ -27,6 +33,31 @@ export function PlateSearch() {
       return data
     },
   })
+
+  const removeCar = async () => {
+    setDeleting(true)
+    const { error } = await createClient().rpc("delete_visitor_vehicle", { p_id: removing.id })
+    if (error) window.alert("Não foi possível excluir. Tente novamente.")
+    else await queryClient.invalidateQueries({ queryKey: ["plates"] })
+    setDeleting(false)
+    setRemoving((current) => ({ ...current, visible: false }))
+  }
+
+  if (adding) {
+    return (
+      <div className="p-4">
+        <VisitorCarForm
+          initialPlate={term}
+          onCancel={() => setAdding(false)}
+          onSaved={(plate) => {
+            // Show the car that was just saved.
+            setTerm(plate)
+            setAdding(false)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="p-4">
@@ -51,9 +82,26 @@ export function PlateSearch() {
           <p className="text-center text-sm text-muted-foreground">Nenhuma placa cadastrada com “{term}”.</p>
         ) : (
           data.map((car) => (
-            <div key={car.user_id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-              <p className="text-lg font-bold">{car.full_name}</p>
-              <p className="font-mono tracking-widest text-muted-foreground">{car.plate}</p>
+            <div key={car.visitor_id ?? car.user_id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 wrap-anywhere">
+                  <p className="text-lg font-bold">{car.full_name}</p>
+                  <p className="font-mono tracking-widest text-muted-foreground">{car.plate}</p>
+                  {car.visitor_id && <p className="mt-1 text-sm text-muted-foreground">Não usa o app</p>}
+                </div>
+                {car.visitor_id && (
+                  <Button
+                    size="icon-lg"
+                    variant="destructive"
+                    aria-label={`Excluir carro de ${car.full_name}`}
+                    onClick={() =>
+                      setRemoving({ visible: true, id: car.visitor_id!, name: car.full_name, plate: car.plate })
+                    }
+                  >
+                    <Trash />
+                  </Button>
+                )}
+              </div>
               {car.phone ? (
                 <Button asChild size="lg" className="mt-3 w-full">
                   <a href={whatsAppLink(car.phone, car.full_name, car.plate)} target="_blank" rel="noreferrer">
@@ -67,6 +115,18 @@ export function PlateSearch() {
           ))
         )}
       </div>
+      <Button size="lg" variant="outline" className="mt-6 w-full" onClick={() => setAdding(true)}>
+        <Plus /> Cadastrar carro de quem não usa o app
+      </Button>
+      <ConfirmModal
+        visible={removing.visible}
+        title="Excluir carro"
+        message={`Excluir o carro de ${removing.name}, placa ${removing.plate}?`}
+        isDestructive
+        loading={deleting}
+        onConfirm={removeCar}
+        onCancel={() => setRemoving((current) => ({ ...current, visible: false }))}
+      />
     </div>
   )
 }

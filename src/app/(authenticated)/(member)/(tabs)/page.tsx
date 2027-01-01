@@ -94,7 +94,7 @@ export default async function HomePage() {
             </div>
             <div className="flex-1">
               <p className="text-xl font-bold">Buscar placa</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">Descubra de quem é o carro</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">Encontre o dono ou cadastre um carro</p>
             </div>
             <ChevronRight className="size-5 text-muted-foreground" />
           </Link>

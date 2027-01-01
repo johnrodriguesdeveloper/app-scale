@@ -715,6 +715,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_visitor_vehicle: {
+        Args: { p_full_name: string; p_phone: string; p_plate: string }
+        Returns: undefined
+      }
       approve_join_request: {
         Args: { p_department_id: string; p_user_id: string }
         Returns: undefined
@@ -729,6 +733,7 @@ export type Database = {
         }[]
       }
       can_search_plates: { Args: never; Returns: boolean }
+      delete_visitor_vehicle: { Args: { p_id: string }; Returns: undefined }
       get_available_members_by_function: {
         Args: {
           p_date: string
@@ -763,7 +768,13 @@ export type Database = {
       }
       search_plates: {
         Args: { p_term: string }
-        Returns: { full_name: string; phone: string | null; plate: string; user_id: string }[]
+        Returns: {
+          full_name: string
+          phone: string | null
+          plate: string
+          user_id: string | null
+          visitor_id: string | null
+        }[]
       }
     }
     Enums: {
