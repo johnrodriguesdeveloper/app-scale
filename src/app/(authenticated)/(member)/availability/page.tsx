@@ -74,7 +74,13 @@ export default function AvailabilityPage() {
     >
       <MonthNav month={currentMonth} onPrev={handlePrevMonth} onNext={handleNextMonth} />
       <div className="mt-3 rounded-3xl bg-card p-4">
-        <MonthCalendar month={currentMonth} days={availabilityDays(expandedCalendar)} onSelect={selectDay} />
+        <MonthCalendar
+          month={currentMonth}
+          days={availabilityDays(expandedCalendar)}
+          onSelect={selectDay}
+          onPrev={handlePrevMonth}
+          onNext={handleNextMonth}
+        />
         <AvailabilityLegend />
       </div>
       <p aria-live="polite" className="mt-3 text-sm text-muted-foreground">

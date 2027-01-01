@@ -34,6 +34,10 @@ export default function MyScalesPage() {
     inMonth.map((scale) => [scale.schedule_date, { tone: "scheduled", label: "ver escala" }])
   )
   const last = all.at(-1)
+  const hasPrev = month > currentMonth
+  const hasNext = !!last && startOfMonth(parseISO(last.schedule_date)) > month
+  const showPrev = () => setMonth(subMonths(month, 1))
+  const showNext = () => setMonth(addMonths(month, 1))
 
   const showTeam = (scale: ScaleGroup) => {
     setSelected(scale)
@@ -42,17 +46,13 @@ export default function MyScalesPage() {
 
   return (
     <Page title="Agenda" subtitle={upcoming.length ? `${countLabel(upcoming.length)} pela frente` : undefined}>
-      <MonthNav
-        month={month}
-        onPrev={() => setMonth(subMonths(month, 1))}
-        onNext={() => setMonth(addMonths(month, 1))}
-        hasPrev={month > currentMonth}
-        hasNext={!!last && startOfMonth(parseISO(last.schedule_date)) > month}
-      />
+      <MonthNav month={month} onPrev={showPrev} onNext={showNext} hasPrev={hasPrev} hasNext={hasNext} />
       <div className="mt-3 rounded-3xl bg-card p-4">
         <MonthCalendar
           month={month}
           days={days}
+          onPrev={hasPrev ? showPrev : undefined}
+          onNext={hasNext ? showNext : undefined}
           onSelect={(dateStr) => {
             const ofDay = all.filter((scale) => scale.schedule_date === dateStr)
             if (ofDay.length === 1) showTeam(ofDay[0])

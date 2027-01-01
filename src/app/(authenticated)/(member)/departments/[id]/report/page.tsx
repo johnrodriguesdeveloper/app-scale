@@ -80,20 +80,16 @@ export default function DepartmentReportPage({
     if (day) days.set(schedule_date, { ...day, outlined: true, label: `${day.label}, escalado` })
   }
 
+  const showPrev = () => {
+    setSelectedDay(null)
+    prevMonth()
+  }
+  const showNext = () => {
+    setSelectedDay(null)
+    nextMonth()
+  }
   const monthNav = (
-    <MonthNav
-      month={month.date}
-      hasPrev={hasPrevMonth}
-      hasNext={hasNextMonth}
-      onPrev={() => {
-        setSelectedDay(null)
-        prevMonth()
-      }}
-      onNext={() => {
-        setSelectedDay(null)
-        nextMonth()
-      }}
-    />
+    <MonthNav month={month.date} hasPrev={hasPrevMonth} hasNext={hasNextMonth} onPrev={showPrev} onNext={showNext} />
   )
 
   return (
@@ -158,7 +154,13 @@ export default function DepartmentReportPage({
             ))}
           </div>
           <div className="rounded-3xl bg-card p-4">
-            <MonthCalendar month={month.date} days={days} onSelect={setSelectedDay} />
+            <MonthCalendar
+              month={month.date}
+              days={days}
+              onSelect={setSelectedDay}
+              onPrev={hasPrevMonth ? showPrev : undefined}
+              onNext={hasNextMonth ? showNext : undefined}
+            />
             <AvailabilityLegend>
               <span className="rounded-full px-2.5 py-0.5 text-[13px] font-semibold ring-2 ring-link ring-inset">Escalado</span>
             </AvailabilityLegend>

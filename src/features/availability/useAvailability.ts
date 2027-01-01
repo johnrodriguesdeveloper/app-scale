@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import {
   addMonths,
@@ -137,11 +137,11 @@ export function useAvailability() {
   const { data: routineData, isLoading: routineLoading } = useQuery(routineQuery)
 
   // Locked (past) months must show the routine the member had back then, not
-  // today's — only fetched once the member navigates to one.
+  // today's. Fetched right after the routine so swiping to one does not wait.
   const { data: routineHistory, isLoading: historyLoading } = useQuery({
     queryKey: historyKey,
     queryFn: () => fetchOwnRoutineHistory(supabase),
-    enabled: !isEditableMonth,
+    enabled: !!routineData,
   })
 
   const loading = routineLoading || (!isEditableMonth && historyLoading)
@@ -150,6 +150,13 @@ export function useAvailability() {
     ...monthExceptionsQuery(currentMonth),
     enabled: !!routineData && routineData.serviceDays.length > 0,
   })
+
+  // The months on each side are one swipe away.
+  useEffect(() => {
+    for (const month of [subMonths(currentMonth, 1), addMonths(currentMonth, 1)]) {
+      queryClient.prefetchQuery(monthExceptionsQuery(month))
+    }
+  }, [currentMonth, queryClient])
 
   const serviceDays = routineData?.serviceDays ?? []
   const eveningServices = routineData?.eveningServices ?? []
