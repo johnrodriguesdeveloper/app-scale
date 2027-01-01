@@ -15,6 +15,7 @@ import {
 } from "date-fns"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { buildMonthAvailability } from "@/features/availability/buildMonthAvailability"
+import { getSundayEveningServices } from "@/features/availability/eveningServices"
 import { fetchRoutineHistory, getRoutineForMonth } from "@/features/availability/routineHistory"
 import { getTargetMonthDate } from "@/utils/getTargetMonthDate"
 import type {
@@ -35,39 +36,42 @@ export const fullDayNames = [
   "Sábado",
 ]
 
-// service_days has no time column; the hour is only part of the name.
-const SUNDAY_EVENING_NAME = /\b(17|19)\s*(h|:)/i
+interface ServiceAnswer {
+  serviceDayId: string
+  value: boolean
+}
 
 interface RoutineData {
   serviceDays: ServiceDay[]
   availability: AvailabilityRoutine[]
-  /** Sunday evening services that always share one answer; empty when the member has no double shift. */
-  linkedServiceIds: string[]
+  /** Sunday evening services the member serves together; empty when they have no double shift. */
+  eveningServices: { id: string; hour: string }[]
+  /** Also in a department without double shift, which can use them at only one of those services. */
+  servesElsewhere: boolean
 }
 
 async function fetchRoutineData(supabase: ReturnType<typeof createClient>): Promise<RoutineData> {
   const user = await getSessionUser(supabase)
-  if (!user) return { serviceDays: [], availability: [], linkedServiceIds: [] }
+  if (!user) return { serviceDays: [], availability: [], eveningServices: [], servesElsewhere: false }
 
-  const [{ data: serviceData }, { data: routineData }, { data: doubleShift }] = await Promise.all([
+  const [{ data: serviceData }, { data: routineData }, { data: departments }] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week", { ascending: true }),
     supabase.from("availability_routine").select("*").eq("user_id", user.id),
-    // Throws so a failed request never lets the member answer the two services differently.
+    // Throws so a failed request never hides the double-shift rule from the member.
     supabase
       .from("departments")
-      .select("id, department_members!inner(user_id)")
-      .eq("is_double_shift_sunday", true)
+      .select("is_double_shift_sunday, department_members!inner(user_id)")
       .eq("department_members.user_id", user.id)
-      .limit(1)
       .throwOnError(),
   ])
 
   const serviceDays = serviceData || []
-  const linkedServiceIds = doubleShift.length
-    ? serviceDays.filter((s) => s.day_of_week === 0 && SUNDAY_EVENING_NAME.test(s.name ?? "")).map((s) => s.id)
-    : []
-
-  return { serviceDays, availability: routineData || [], linkedServiceIds }
+  return {
+    serviceDays,
+    availability: routineData || [],
+    eveningServices: departments.some((d) => d.is_double_shift_sunday) ? getSundayEveningServices(serviceDays) : [],
+    servesElsewhere: departments.some((d) => !d.is_double_shift_sunday),
+  }
 }
 
 async function fetchMonthExceptions(
@@ -149,9 +153,12 @@ export function useAvailability() {
   })
 
   const serviceDays = routineData?.serviceDays ?? []
-  const linkedServiceIds = routineData?.linkedServiceIds ?? []
-  const withLinked = (serviceDayId: string) =>
-    linkedServiceIds.includes(serviceDayId) ? linkedServiceIds : [serviceDayId]
+  const eveningServices = routineData?.eveningServices ?? []
+  // One switch answers both evening services, unless the member picks them through the evening choice.
+  const withLinked = (serviceDayId: string, value: boolean): ServiceAnswer[] =>
+    eveningServices.some((s) => s.id === serviceDayId)
+      ? eveningServices.map((s) => ({ serviceDayId: s.id, value }))
+      : [{ serviceDayId, value }]
   const savingKeys = (keys: string[], value: boolean) =>
     setSaving((prev) => ({ ...prev, ...Object.fromEntries(keys.map((key) => [key, value])) }))
   const liveAvailability = routineData?.availability
@@ -169,8 +176,9 @@ export function useAvailability() {
   )
 
   const toggleRoutineMutation = useMutation({
-    mutationFn: async ({ serviceDayId, value }: { serviceDayId: string; value: boolean }) => {
-      const targetService = serviceDays.find((sd) => sd.id === serviceDayId)
+    // All answers belong to the same weekday.
+    mutationFn: async (answers: ServiceAnswer[]) => {
+      const targetService = serviceDays.find((sd) => sd.id === answers[0].serviceDayId)
       if (!targetService) return
 
       const user = await getSessionUser(supabase)
@@ -179,7 +187,7 @@ export function useAvailability() {
       const { error: routineError } = await supabase
         .from("availability_routine")
         .upsert(
-          withLinked(serviceDayId).map((id) => ({ user_id: user.id, service_day_id: id, is_available: value })),
+          answers.map((a) => ({ user_id: user.id, service_day_id: a.serviceDayId, is_available: a.value })),
           { onConflict: "user_id,service_day_id" }
         )
       if (routineError) throw routineError
@@ -203,11 +211,11 @@ export function useAvailability() {
           .in("specific_date", datesToDelete)
       }
     },
-    onMutate: async ({ serviceDayId, value }) => {
-      const ids = withLinked(serviceDayId)
+    onMutate: async (answers) => {
+      const ids = answers.map((a) => a.serviceDayId)
       savingKeys(ids, true)
 
-      const targetService = serviceDays.find((sd) => sd.id === serviceDayId)
+      const targetService = serviceDays.find((sd) => sd.id === ids[0])
 
       queryClient.setQueryData(routineKey, (old?: RoutineData) => {
         if (!old) return old
@@ -216,7 +224,7 @@ export function useAvailability() {
           ...old,
           availability: [
             ...filtered,
-            ...ids.map((id) => ({ user_id: "temp", service_day_id: id, is_available: value })),
+            ...answers.map((a) => ({ user_id: "temp", service_day_id: a.serviceDayId, is_available: a.value })),
           ],
         }
       })
@@ -233,24 +241,24 @@ export function useAvailability() {
       window.alert("Não foi possível sincronizar a rotina.")
       queryClient.invalidateQueries({ queryKey: routineKey })
     },
-    onSettled: (_data, _error, { serviceDayId }) => {
+    onSettled: (_data, _error, answers) => {
       queryClient.invalidateQueries({ queryKey: routineKey })
       queryClient.invalidateQueries({ queryKey: historyKey })
       queryClient.invalidateQueries({ queryKey: ["availability-exceptions"] })
-      savingKeys(withLinked(serviceDayId), false)
+      savingKeys(answers.map((a) => a.serviceDayId), false)
     },
   })
 
   const toggleExceptionMutation = useMutation({
-    mutationFn: async ({ item, newValue }: { item: ExpandedCalendarItem; newValue: boolean }) => {
+    mutationFn: async ({ dateStr, answers }: { dateStr: string; answers: ServiceAnswer[] }) => {
       const user = await getSessionUser(supabase)
       if (!user) return
 
-      const exceptions = withLinked(item.service.id).map((id) => ({
+      const exceptions = answers.map((a) => ({
         user_id: user.id,
-        specific_date: item.dateStr,
-        service_day_id: id,
-        is_available: newValue,
+        specific_date: dateStr,
+        service_day_id: a.serviceDayId,
+        is_available: a.value,
       }))
 
       const { error } = await supabase.from("availability_exceptions").upsert(exceptions, {
@@ -259,21 +267,21 @@ export function useAvailability() {
 
       if (error) throw error
     },
-    onMutate: async ({ item, newValue }) => {
-      const ids = withLinked(item.service.id)
-      savingKeys(ids.map((id) => `${item.dateStr}-${id}`), true)
+    onMutate: async ({ dateStr, answers }) => {
+      const ids = answers.map((a) => a.serviceDayId)
+      savingKeys(ids.map((id) => `${dateStr}-${id}`), true)
 
       queryClient.setQueryData(monthKey, (old?: AvailabilityException[]) => {
         const filtered = (old || []).filter(
-          (e) => !(e.specific_date === item.dateStr && !!e.service_day_id && ids.includes(e.service_day_id))
+          (e) => !(e.specific_date === dateStr && !!e.service_day_id && ids.includes(e.service_day_id))
         )
         return [
           ...filtered,
-          ...ids.map((id) => ({
+          ...answers.map((a) => ({
             user_id: "temp",
-            specific_date: item.dateStr,
-            service_day_id: id,
-            is_available: newValue,
+            specific_date: dateStr,
+            service_day_id: a.serviceDayId,
+            is_available: a.value,
           })),
         ]
       })
@@ -282,8 +290,8 @@ export function useAvailability() {
       window.alert("Não foi possível salvar.")
       queryClient.invalidateQueries({ queryKey: monthKey })
     },
-    onSettled: (_data, _error, { item }) => {
-      savingKeys(withLinked(item.service.id).map((id) => `${item.dateStr}-${id}`), false)
+    onSettled: (_data, _error, { dateStr, answers }) => {
+      savingKeys(answers.map((a) => `${dateStr}-${a.serviceDayId}`), false)
     },
   })
 
@@ -297,14 +305,23 @@ export function useAvailability() {
     expandedCalendar,
     loading,
     saving,
-    hasDoubleShift: linkedServiceIds.length > 1,
+    eveningServices,
+    hasDoubleShift: eveningServices.length > 1,
+    hasEveningChoice: eveningServices.length > 1 && !!routineData?.servesElsewhere,
     isEditableMonth,
     dayOfMonth: getDate(new Date()),
     handlePrevMonth,
     handleNextMonth,
     handleToggleException: (item: ExpandedCalendarItem, newValue: boolean) =>
-      toggleExceptionMutation.mutate({ item, newValue }),
+      toggleExceptionMutation.mutate({ dateStr: item.dateStr, answers: withLinked(item.service.id, newValue) }),
     handleToggleRoutine: (serviceDayId: string, value: boolean) =>
-      toggleRoutineMutation.mutate({ serviceDayId, value }),
+      toggleRoutineMutation.mutate(withLinked(serviceDayId, value)),
+    handleEveningRoutine: (values: boolean[]) =>
+      toggleRoutineMutation.mutate(eveningServices.map((s, i) => ({ serviceDayId: s.id, value: values[i] }))),
+    handleEveningException: (dateStr: string, values: boolean[]) =>
+      toggleExceptionMutation.mutate({
+        dateStr,
+        answers: eveningServices.map((s, i) => ({ serviceDayId: s.id, value: values[i] })),
+      }),
   }
 }

@@ -12,6 +12,7 @@ import {
   subMonths,
 } from "date-fns"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
+import { getSundayEveningServices } from "@/features/availability/eveningServices"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
 import { invalidateAssignments } from "@/features/departments/invalidate"
 import { forMembers } from "@/lib/for-members"
@@ -31,6 +32,8 @@ interface RosterStructure {
   allServiceDays: ServiceDay[]
   functions: DepartmentFunction[]
   members: RosterGridMember[]
+  /** Services that are always scheduled together in this department. */
+  eveningServices: { id: string; hour: string }[]
 }
 
 interface RosterMonthData {
@@ -45,17 +48,22 @@ async function fetchRosterStructure(
   supabase: ReturnType<typeof createClient>,
   departmentId: string
 ): Promise<RosterStructure> {
-  const [servicesRes, funcsRes, membersRes] = await Promise.all([
+  const [servicesRes, funcsRes, membersRes, { data: department }] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week"),
     supabase.from("department_functions").select("*").eq("department_id", departmentId).order("name"),
     supabase
       .from("department_members")
       .select("id, user_id, member_functions(function_id), profiles:user_id(full_name, avatar_url)")
       .eq("department_id", departmentId),
+    // Throws so a failed request never lets a leader schedule half of a double shift.
+    supabase.from("departments").select("is_double_shift_sunday").eq("id", departmentId).single().throwOnError(),
   ])
 
+  const allServiceDays = servicesRes.data || []
+
   return {
-    allServiceDays: servicesRes.data || [],
+    allServiceDays,
+    eveningServices: department.is_double_shift_sunday ? getSundayEveningServices(allServiceDays) : [],
     functions: funcsRes.data || [],
     members: (membersRes.data as unknown as RosterGridMember[]) || [],
   }
@@ -80,7 +88,7 @@ async function fetchRosterMonthData(
   supabase: ReturnType<typeof createClient>,
   departmentId: string,
   currentMonth: Date,
-  { allServiceDays, members }: RosterStructure
+  { allServiceDays, members, eveningServices }: RosterStructure
 ): Promise<RosterMonthData> {
   const start = startOfMonth(currentMonth)
   const end = endOfMonth(currentMonth)
@@ -93,7 +101,14 @@ async function fetchRosterMonthData(
     const dayOfWeek = getDay(day)
     const servicesForDay = allServiceDays.filter((sd) => sd.day_of_week === dayOfWeek)
     servicesForDay.forEach((service) => {
-      gridColumns.push({ date: day, dateStr: format(day, "yyyy-MM-dd"), service })
+      const evening = eveningServices.findIndex((s) => s.id === service.id)
+      // A double shift is one column, which stands for every evening service.
+      if (evening > 0) return
+      gridColumns.push({
+        date: day,
+        dateStr: format(day, "yyyy-MM-dd"),
+        service: evening === 0 ? { ...service, name: "à noite" } : service,
+      })
     })
   })
 
@@ -122,7 +137,7 @@ async function fetchRosterMonthData(
     forMembers(userIds, (batch) =>
       supabase
         .from("rosters")
-        .select("schedule_date, service_day_id, department_members!inner(user_id)")
+        .select("schedule_date, service_day_id, function_id, department_members!inner(user_id)")
         .in("department_members.user_id", batch)
         .gte("schedule_date", startStr)
         .lte("schedule_date", endStr)
@@ -140,6 +155,7 @@ async function fetchRosterMonthData(
 
   const busyUsers: BusyUserEntry[] = conflicts.map((c) => ({
     user_id: c.department_members?.user_id,
+    function_id: c.function_id,
     service_day_id: c.service_day_id,
     schedule_date: c.schedule_date,
   }))
@@ -194,7 +210,6 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     functionName: string
     serviceId: string
     date: Date
-    currentRosterId?: string
   } | null>(null)
 
   const { data: structure } = useQuery({
@@ -230,11 +245,34 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
   const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1))
   const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1))
 
-  const getRosterInCell = (functionId: string, dateStr: string, serviceId: string) => {
-    return rosterEntries.find(
-      (e) => e.function_id === functionId && e.schedule_date === dateStr && e.service_day_id === serviceId
+  const eveningServices = structure?.eveningServices ?? []
+  const isDoubleShift = (serviceId: string) => eveningServices.some((s) => s.id === serviceId)
+  // Every service a column stands for: both evening services in a double shift.
+  const getServiceIds = (serviceId: string) =>
+    isDoubleShift(serviceId) ? eveningServices.map((s) => s.id) : [serviceId]
+
+  const getCellEntries = (functionId: string, dateStr: string, serviceId: string) =>
+    getServiceIds(serviceId).flatMap(
+      (id) =>
+        rosterEntries.find(
+          (e) => e.function_id === functionId && e.schedule_date === dateStr && e.service_day_id === id
+        ) ?? []
     )
+
+  const getCellLabel = (functionId: string, dateStr: string, serviceId: string) => {
+    const entries = getCellEntries(functionId, dateStr, serviceId)
+    const sameMember = entries.every((e) => e.member_id === entries[0].member_id)
+    if (sameMember && entries.length === getServiceIds(serviceId).length) return entries[0].member_name
+    // Older schedules may have different people, or only one of the evening services filled.
+    return entries
+      .map((e) => `${e.member_name} (${eveningServices.find((s) => s.id === e.service_day_id)?.hour})`)
+      .join(" / ")
   }
+
+  const selectedServiceIds = selectedCell ? getServiceIds(selectedCell.serviceId) : []
+  const selectedEntries = selectedCell
+    ? getCellEntries(selectedCell.functionId, format(selectedCell.date, "yyyy-MM-dd"), selectedCell.serviceId)
+    : []
 
   const getFilteredMembers = () => {
     if (!selectedCell) return []
@@ -245,31 +283,36 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
         (mf) => mf.function_id === selectedCell.functionId
       )
 
-      const isUnavailable = (() => {
+      const isUnavailable = selectedServiceIds.some((serviceId) => {
         const exception = availabilityExceptions.find(
           (e) =>
             e.user_id === member.user_id &&
             e.specific_date?.startsWith(dateStr) &&
-            (!e.service_day_id || e.service_day_id === selectedCell.serviceId)
+            (!e.service_day_id || e.service_day_id === serviceId)
         )
 
         if (exception) return !exception.is_available
 
         const regular = regularAvailabilities.find(
-          (a) => a.user_id === member.user_id && a.service_day_id === selectedCell.serviceId
+          (a) => a.user_id === member.user_id && a.service_day_id === serviceId
         )
 
         if (regular) return !regular.is_available
 
         return false
-      })()
+      })
 
-      const isBusy = busyUsers.some(
-        (b) =>
-          b.user_id === member.user_id &&
-          b.schedule_date?.startsWith(dateStr) &&
-          b.service_day_id === selectedCell.serviceId
-      )
+      const alreadyInCell = selectedEntries.filter((e) => e.member_id === member.id)
+      // Someone scheduled for this function at one evening service can still be completed with the other.
+      const isBusy =
+        alreadyInCell.length === selectedServiceIds.length ||
+        busyUsers.some(
+          (b) =>
+            b.user_id === member.user_id &&
+            b.schedule_date?.startsWith(dateStr) &&
+            selectedServiceIds.includes(b.service_day_id ?? "") &&
+            b.function_id !== selectedCell.functionId
+        )
 
       return hasFunction && !isUnavailable && !isBusy
     })
@@ -281,19 +324,24 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     mutationFn: async (memberDbId: string) => {
       if (!selectedCell || !departmentId || !canEdit) return
 
-      if (selectedCell.currentRosterId) {
-        await supabase.from("rosters").delete().eq("id", selectedCell.currentRosterId)
-      }
+      const replacedIds = selectedEntries.map((e) => e.id)
 
-      const { error } = await supabase.from("rosters").insert({
-        department_id: departmentId,
-        function_id: selectedCell.functionId,
-        member_id: memberDbId,
-        service_day_id: selectedCell.serviceId,
-        schedule_date: format(selectedCell.date, "yyyy-MM-dd"),
-      })
-
+      // Insert first: a failed insert must not leave the cell empty.
+      const { error } = await supabase.from("rosters").insert(
+        selectedServiceIds.map((serviceId) => ({
+          department_id: departmentId,
+          function_id: selectedCell.functionId,
+          member_id: memberDbId,
+          service_day_id: serviceId,
+          schedule_date: format(selectedCell.date, "yyyy-MM-dd"),
+        }))
+      )
       if (error) throw error
+
+      if (replacedIds.length > 0) {
+        const { error: deleteError } = await supabase.from("rosters").delete().in("id", replacedIds)
+        if (deleteError) throw deleteError
+      }
     },
     onSuccess: () => {
       setShowMemberSelect(false)
@@ -301,13 +349,15 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     },
     onError: (err) => {
       window.alert(err instanceof Error ? err.message : "Erro ao escalar membro.")
+      invalidateMonth()
     },
   })
 
   const removeDirectlyMutation = useMutation({
-    mutationFn: async (rosterId: string) => {
+    mutationFn: async () => {
       if (!canEdit) return
-      const { error } = await supabase.from("rosters").delete().eq("id", rosterId)
+      const ids = selectedEntries.map((e) => e.id)
+      const { error } = await supabase.from("rosters").delete().in("id", ids)
       if (error) throw error
     },
     onSuccess: () => {
@@ -329,12 +379,14 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     setShowMemberSelect,
     selectedCell,
     setSelectedCell,
+    isSelectedCellFilled: selectedEntries.length > 0,
+    doubleShiftHours: selectedCell && isDoubleShift(selectedCell.serviceId) ? eveningServices.map((s) => s.hour) : [],
     saving: addMemberMutation.isPending || removeDirectlyMutation.isPending,
     prevMonth,
     nextMonth,
-    getRosterInCell,
+    getCellLabel,
     getFilteredMembers,
     handleAddMember: (memberDbId: string) => addMemberMutation.mutateAsync(memberDbId),
-    handleRemoveDirectly: (rosterId: string) => removeDirectlyMutation.mutateAsync(rosterId),
+    handleRemoveDirectly: () => removeDirectlyMutation.mutateAsync(),
   }
 }

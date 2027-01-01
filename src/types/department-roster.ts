@@ -37,6 +37,7 @@ export interface RegularAvailabilityEntry {
 
 export interface BusyUserEntry {
   user_id: string | undefined
+  function_id: string
   service_day_id: string | null
   schedule_date: string
 }

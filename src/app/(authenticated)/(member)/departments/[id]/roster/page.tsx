@@ -37,10 +37,12 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     showMemberSelect,
     setShowMemberSelect,
     selectedCell,
+    isSelectedCellFilled,
+    doubleShiftHours,
     saving,
     prevMonth,
     nextMonth,
-    getRosterInCell,
+    getCellLabel,
     getFilteredMembers,
     handleAddMember,
     handleRemoveDirectly,
@@ -97,7 +99,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
                 </div>
 
                 {functions.map((func, fIndex) => {
-                  const cellData = getRosterInCell(func.id, col.dateStr, col.service.id)
+                  const cellLabel = getCellLabel(func.id, col.dateStr, col.service.id)
                   const isLast = fIndex === functions.length - 1
 
                   return (
@@ -119,15 +121,14 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
                               functionName: func.name,
                               serviceId: col.service.id,
                               date: col.date,
-                              currentRosterId: cellData?.id,
                             })
                             setShowMemberSelect(true)
                           }}
                           className="flex w-[65%] items-center justify-center bg-white p-1.5 dark:bg-zinc-900"
                         >
-                          {cellData ? (
+                          {cellLabel ? (
                             <p className="text-center text-[11px] font-bold text-primary">
-                              {cellData.member_name}
+                              {cellLabel}
                             </p>
                           ) : (
                             <p className="text-center text-[11px] font-bold text-muted-foreground">--</p>
@@ -135,9 +136,9 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
                         </button>
                       ) : (
                         <div className="flex w-[65%] items-center justify-center bg-white p-1.5 dark:bg-zinc-900">
-                          {cellData ? (
+                          {cellLabel ? (
                             <p className="text-center text-[11px] font-bold text-primary">
-                              {cellData.member_name}
+                              {cellLabel}
                             </p>
                           ) : (
                             <p className="text-center text-[11px] font-bold text-muted-foreground">--</p>
@@ -163,12 +164,17 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
                   {format(selectedCell.date, "dd 'de' MMMM", { locale: ptBR })}
                 </p>
               )}
+              {doubleShiftHours.length > 1 && (
+                <p className="mt-2 text-xs font-medium text-primary">
+                  Vale para os cultos das {doubleShiftHours.join(" e das ")}. Só aparece quem pode nos dois.
+                </p>
+              )}
             </div>
           </div>
 
-          {selectedCell?.currentRosterId && (
+          {isSelectedCellFilled && (
             <button
-              onClick={() => handleRemoveDirectly(selectedCell.currentRosterId!)}
+              onClick={() => handleRemoveDirectly()}
               disabled={saving}
               className="flex items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3"
             >
