@@ -776,6 +776,10 @@ export type Database = {
           visitor_id: string | null
         }[]
       }
+      update_visitor_vehicle: {
+        Args: { p_full_name: string; p_id: string; p_phone: string; p_plate: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

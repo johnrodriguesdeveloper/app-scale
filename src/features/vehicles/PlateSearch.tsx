@@ -2,14 +2,14 @@
 
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Loader2, MessageCircle, Plus, Trash } from "lucide-react"
+import { Loader2, MessageCircle, Pencil, Plus, Trash } from "lucide-react"
 import { ConfirmModal } from "@/components/on-demand-modals"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { QueryError } from "@/components/query-error"
 import { createClient } from "@/lib/supabase/client"
 import { cleanPlate } from "./plate"
-import { VisitorCarForm } from "./VisitorCarForm"
+import { VisitorCarForm, type VisitorCar } from "./VisitorCarForm"
 
 function whatsAppLink(phone: string, name: string, plate: string) {
   const message = `Olá, ${name.split(" ")[0]}! Aqui é do Diaconato. Precisamos falar com você sobre o seu carro, placa ${plate}.`
@@ -19,7 +19,7 @@ function whatsAppLink(phone: string, name: string, plate: string) {
 export function PlateSearch() {
   const queryClient = useQueryClient()
   const [term, setTerm] = useState("")
-  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<VisitorCar | null>(null)
   const [removing, setRemoving] = useState({ visible: false, id: "", name: "", plate: "" })
   const [deleting, setDeleting] = useState(false)
   const enabled = term.length >= 3
@@ -43,16 +43,18 @@ export function PlateSearch() {
     setRemoving((current) => ({ ...current, visible: false }))
   }
 
-  if (adding) {
+  if (editing) {
     return (
       <div className="p-4">
         <VisitorCarForm
-          initialPlate={term}
-          onCancel={() => setAdding(false)}
+          car={editing}
+          onCancel={() => setEditing(null)}
           onSaved={(plate) => {
             // Show the car that was just saved.
             setTerm(plate)
-            setAdding(false)
+            setEditing(null)
+            // The search may already be on this plate, with the result from before saving.
+            void queryClient.invalidateQueries({ queryKey: ["plates"] })
           }}
         />
       </div>
@@ -90,16 +92,29 @@ export function PlateSearch() {
                   {car.visitor_id && <p className="mt-1 text-sm text-muted-foreground">Não usa o app</p>}
                 </div>
                 {car.visitor_id && (
-                  <Button
-                    size="icon-lg"
-                    variant="destructive"
-                    aria-label={`Excluir carro de ${car.full_name}`}
-                    onClick={() =>
-                      setRemoving({ visible: true, id: car.visitor_id!, name: car.full_name, plate: car.plate })
-                    }
-                  >
-                    <Trash />
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="icon-lg"
+                      variant="ghost"
+                      className="bg-primary/10 text-primary"
+                      aria-label={`Editar carro de ${car.full_name}`}
+                      onClick={() =>
+                        setEditing({ id: car.visitor_id!, name: car.full_name, phone: car.phone ?? "", plate: car.plate })
+                      }
+                    >
+                      <Pencil />
+                    </Button>
+                    <Button
+                      size="icon-lg"
+                      variant="destructive"
+                      aria-label={`Excluir carro de ${car.full_name}`}
+                      onClick={() =>
+                        setRemoving({ visible: true, id: car.visitor_id!, name: car.full_name, plate: car.plate })
+                      }
+                    >
+                      <Trash />
+                    </Button>
+                  </div>
                 )}
               </div>
               {car.phone ? (
@@ -115,7 +130,7 @@ export function PlateSearch() {
           ))
         )}
       </div>
-      <Button size="lg" variant="outline" className="mt-6 w-full" onClick={() => setAdding(true)}>
+      <Button size="lg" variant="outline" className="mt-6 w-full" onClick={() => setEditing({ name: "", phone: "", plate: term })}>
         <Plus /> Cadastrar carro de quem não usa o app
       </Button>
       <ConfirmModal

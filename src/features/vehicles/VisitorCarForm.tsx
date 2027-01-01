@@ -8,16 +8,24 @@ import { formatPhone } from "@/lib/phone"
 import { createClient } from "@/lib/supabase/client"
 import { checkPlate, cleanPlate } from "./plate"
 
+export interface VisitorCar {
+  // Missing while the car is not registered yet.
+  id?: string
+  name: string
+  phone: string
+  plate: string
+}
+
 interface VisitorCarFormProps {
-  initialPlate: string
+  car: VisitorCar
   onSaved: (plate: string) => void
   onCancel: () => void
 }
 
-export function VisitorCarForm({ initialPlate, onSaved, onCancel }: VisitorCarFormProps) {
-  const [name, setName] = useState("")
-  const [phone, setPhone] = useState("")
-  const [plate, setPlate] = useState(initialPlate)
+export function VisitorCarForm({ car, onSaved, onCancel }: VisitorCarFormProps) {
+  const [name, setName] = useState(car.name)
+  const [phone, setPhone] = useState(car.phone)
+  const [plate, setPlate] = useState(car.plate)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
@@ -28,12 +36,12 @@ export function VisitorCarForm({ initialPlate, onSaved, onCancel }: VisitorCarFo
       if (!name.trim()) throw new Error("Preencha o nome.")
       if (phone.length < 14) throw new Error("Preencha o telefone com DDD.")
       checkPlate(plate)
-      const { error } = await createClient().rpc("add_visitor_vehicle", {
-        p_full_name: name,
-        p_phone: phone,
-        p_plate: plate,
-      })
+      const fields = { p_full_name: name, p_phone: phone, p_plate: plate }
+      const { error } = car.id
+        ? await createClient().rpc("update_visitor_vehicle", { p_id: car.id, ...fields })
+        : await createClient().rpc("add_visitor_vehicle", fields)
       if (error?.code === "23505") throw new Error("Esta placa já foi cadastrada. Procure por ela na busca.")
+      if (error?.code === "P0002") throw new Error(error.message)
       if (error) throw new Error("Não foi possível salvar. Tente novamente.")
       onSaved(plate)
     } catch (error) {
@@ -51,7 +59,7 @@ export function VisitorCarForm({ initialPlate, onSaved, onCancel }: VisitorCarFo
       }}
     >
       <div>
-        <h2 className="text-lg font-bold">Cadastrar carro</h2>
+        <h2 className="text-lg font-bold">{car.id ? "Editar carro" : "Cadastrar carro"}</h2>
         <p className="text-sm text-muted-foreground">Para quem não usa o app.</p>
       </div>
       <div>
@@ -96,7 +104,7 @@ export function VisitorCarForm({ initialPlate, onSaved, onCancel }: VisitorCarFo
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       <div className="flex gap-2">
         <Button type="submit" size="lg" className="flex-1" disabled={saving}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : "Salvar carro"}
+          {saving ? <Loader2 className="size-4 animate-spin" /> : car.id ? "Salvar alterações" : "Salvar carro"}
         </Button>
         <Button type="button" size="lg" variant="outline" disabled={saving} onClick={onCancel}>
           Cancelar
