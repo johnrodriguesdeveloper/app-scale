@@ -141,14 +141,14 @@ interface MonthNavProps {
 export function MonthNav({ month, onPrev, onNext, hasPrev = true, hasNext = true }: MonthNavProps) {
   return (
     <div className="flex items-center justify-between">
-      <Button variant="secondary" size="icon-lg" className="rounded-full" aria-label="Mês anterior" disabled={!hasPrev} onClick={onPrev}>
-        <ChevronLeft className="size-5" />
+      <Button variant="ghost" size="icon-lg" className="-ml-2.5 rounded-full" aria-label="Mês anterior" disabled={!hasPrev} onClick={onPrev}>
+        <ChevronLeft className="size-6" />
       </Button>
       <p aria-live="polite" className="text-lg font-bold first-letter:uppercase">
         {format(month, "MMMM 'de' yyyy", { locale: ptBR })}
       </p>
-      <Button variant="secondary" size="icon-lg" className="rounded-full" aria-label="Próximo mês" disabled={!hasNext} onClick={onNext}>
-        <ChevronRight className="size-5" />
+      <Button variant="ghost" size="icon-lg" className="-mr-2.5 rounded-full" aria-label="Próximo mês" disabled={!hasNext} onClick={onNext}>
+        <ChevronRight className="size-6" />
       </Button>
     </div>
   )
