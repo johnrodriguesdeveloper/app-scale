@@ -357,6 +357,14 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
         const { error: deleteError } = await supabase.from("rosters").delete().in("id", replacedIds)
         if (deleteError) throw deleteError
       }
+
+      // The schedule is saved either way; the member also gets a reminder the day before.
+      void fetch("/api/push/scheduled", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId: memberDbId }),
+        keepalive: true,
+      }).catch(() => {})
     },
     onSuccess: () => {
       setShowMemberSelect(false)

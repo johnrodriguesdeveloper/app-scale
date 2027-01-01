@@ -629,6 +629,7 @@ export type Database = {
           function_id: string
           id: string
           member_id: string | null
+          notified_at: string | null
           schedule_date: string
           service_day_id: string | null
         }
@@ -638,6 +639,7 @@ export type Database = {
           function_id: string
           id?: string
           member_id?: string | null
+          notified_at?: string | null
           schedule_date: string
           service_day_id?: string | null
         }
@@ -647,6 +649,7 @@ export type Database = {
           function_id?: string
           id?: string
           member_id?: string | null
+          notified_at?: string | null
           schedule_date?: string
           service_day_id?: string | null
         }

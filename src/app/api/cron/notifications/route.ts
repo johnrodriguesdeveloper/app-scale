@@ -8,7 +8,10 @@ import {
   isDeadlineDay,
   isThreeDaysBeforeDeadline,
 } from "@/features/notifications/notificationSchedule"
+import { SCALE_COLUMNS } from "@/features/my-scales/groupScales"
+import { summarizeScales } from "@/features/notifications/scaleSummary"
 import type { Database } from "@/types/database"
+import type { Scale } from "@/types/my-scales"
 
 type NotificationType = Database["public"]["Tables"]["notification_log"]["Row"]["type"]
 
@@ -37,22 +40,24 @@ async function buildShiftReminders(
 
   const { data: rows } = await supabase
     .from("rosters")
-    .select("member_id, department_members(user_id)")
+    .select(SCALE_COLUMNS)
     .eq("schedule_date", tomorrow)
-    .not("member_id", "is", null)
 
-  const userIds = new Set<string>()
+  const byUser = new Map<string, Scale[]>()
   for (const row of rows ?? []) {
-    const userId = row.department_members?.user_id
-    if (userId) userIds.add(userId)
+    const { user_id } = row.department_members
+    byUser.set(user_id, [...(byUser.get(user_id) ?? []), row])
   }
 
-  return Array.from(userIds).map((userId) => ({
+  return Array.from(byUser, ([userId, scales]) => ({
     userId,
     type: "shift_reminder" as const,
     targetDate: tomorrow,
     title: "Você está escalado amanhã",
-    body: "Confira os detalhes da sua escala de amanhã no Escala Verbo.",
+    body: summarizeScales(
+      scales,
+      (scale) => `${scale.services}: ${scale.department_functions?.name} em ${scale.departments?.name}`
+    ).body,
     url: "/my-scales",
   }))
 }
