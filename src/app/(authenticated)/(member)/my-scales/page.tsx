@@ -47,7 +47,7 @@ export default function MyScalesPage() {
   return (
     <Page title="Agenda" subtitle={upcoming.length ? `${countLabel(upcoming.length)} pela frente` : undefined}>
       <MonthNav month={month} onPrev={showPrev} onNext={showNext} hasPrev={hasPrev} hasNext={hasNext} />
-      <div className="mt-3 rounded-3xl bg-card p-4">
+      <div className="mt-3 rounded-lg bg-card p-4">
         <MonthCalendar
           month={month}
           days={days}
@@ -76,7 +76,7 @@ export default function MyScalesPage() {
             const date = parseISO(scale.schedule_date)
             return (
               <button key={scale.id} className={pressableRowClass} onClick={() => showTeam(scale)}>
-                <span className="w-12 shrink-0 rounded-xl bg-primary/15 py-1.5 text-center text-link">
+                <span className="w-12 shrink-0 rounded-md bg-primary/15 py-1.5 text-center text-link">
                   <span className="block text-lg leading-tight font-bold">{format(date, "d")}</span>
                   <span className="block text-xs font-semibold">{format(date, "MMM", { locale: ptBR })}</span>
                 </span>
@@ -94,7 +94,7 @@ export default function MyScalesPage() {
           })}
         </List>
       ) : (
-        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+        <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">
           Você não tem escalas marcadas para os próximos dias.
         </p>
       )}

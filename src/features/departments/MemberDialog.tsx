@@ -72,7 +72,7 @@ export function MemberDialog({
                   {func.name} <X className="text-muted-foreground" />
                 </Button>
               ) : (
-                <span key={func.id} className="rounded-xl bg-muted px-3 py-1.5 font-semibold">{func.name}</span>
+                <span key={func.id} className="rounded-md bg-muted px-3 py-1.5 font-semibold">{func.name}</span>
               )
             )}
             {canEdit && canAddFunction && (

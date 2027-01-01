@@ -142,7 +142,7 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
           ))}
         </List>
       ) : (
-        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+        <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">
           {members.length ? "Ninguém com esse nome ou função." : "Nenhum membro."}
         </p>
       )}

@@ -69,7 +69,7 @@ export function MobileMenu({ items }: MobileMenuProps) {
                   aria-current={isActive ? "page" : undefined}
                   style={{ animationDelay: `${90 + index * 45}ms` }}
                   className={cn(
-                    "menu-item flex min-h-14 items-center gap-4 rounded-2xl px-4 text-lg font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    "menu-item flex min-h-14 items-center gap-4 rounded-lg px-4 text-lg font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     isActive ? "bg-primary/15 text-link" : "text-foreground active:bg-muted"
                   )}
                 >

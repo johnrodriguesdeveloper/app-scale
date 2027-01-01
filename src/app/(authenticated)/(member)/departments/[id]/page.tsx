@@ -104,7 +104,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
               ))}
             </List>
           ) : (
-            <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Nenhuma equipe dentro desta.</p>
+            <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Nenhuma equipe dentro desta.</p>
           )}
         </>
       )}
@@ -138,7 +138,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
           )}
         </List>
       ) : (
-        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Nenhuma função.</p>
+        <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Nenhuma função.</p>
       )}
 
       {isAdmin && (

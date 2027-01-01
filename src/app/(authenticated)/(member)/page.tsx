@@ -93,7 +93,7 @@ export default async function HomePage() {
         {canSearchPlates && (
           <Link
             href="/plates"
-            className="flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 text-base font-semibold transition-colors hover:bg-muted"
+            className="flex min-h-14 items-center gap-3 rounded-lg bg-card px-4 text-base font-semibold transition-colors hover:bg-muted"
           >
             <Car className="size-5 text-link" />
             <span className="flex-1">Buscar placa</span>

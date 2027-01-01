@@ -33,7 +33,7 @@ export function TeamSlots({ slots, compact = slots.length > LIST_LIMIT }: { slot
           key={id}
           {...press}
           className={cn(
-            "flex min-h-15 items-center gap-2 rounded-2xl border border-transparent bg-card px-3 py-2 text-left",
+            "flex min-h-15 items-center gap-2 rounded-lg border border-transparent bg-card px-3 py-2 text-left",
             onSelect && "transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             isMe && "border-link bg-primary/15",
             (open || incomplete) && "border-dashed border-warning bg-warning-soft text-warning"
@@ -51,7 +51,7 @@ export function TeamSlots({ slots, compact = slots.length > LIST_LIMIT }: { slot
     return (
       <Element key={id} {...press} className={onSelect ? pressableRowClass : rowClass}>
         {open ? (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-warning-soft text-warning">
             {action === "choose" ? <Plus className="size-5" /> : <User className="size-5" />}
           </span>
         ) : (

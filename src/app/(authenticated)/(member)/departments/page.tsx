@@ -42,7 +42,7 @@ export default function DepartmentsPage() {
       {loading ? (
         <Loading />
       ) : departments.length === 0 ? (
-        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+        <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">
           {isAdmin ? "Nenhuma equipe encontrada." : "Você não participa de nenhuma equipe."}
         </p>
       ) : (

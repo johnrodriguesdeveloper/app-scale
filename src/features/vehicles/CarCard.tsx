@@ -59,9 +59,9 @@ export function CarCard({
   if (answered && step !== "done") return null
 
   return (
-    <section className="rounded-3xl bg-card p-4">
+    <section className="rounded-lg bg-card p-4">
       <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-link">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-link">
           <Car className="size-5" />
         </span>
         <h2 className="text-lg font-bold">

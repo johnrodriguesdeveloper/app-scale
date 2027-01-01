@@ -56,7 +56,7 @@ export function ScheduleFormModal({ visible, editingDay, onClose, onSave }: Sche
                 key={index}
                 onClick={() => setSelectedDay(index)}
                 className={cn(
-                  "rounded-full border px-3 py-2",
+                  "rounded-lg border px-3 py-2",
                   selectedDay === index ? "border-primary bg-primary" : "border-border bg-muted"
                 )}
               >

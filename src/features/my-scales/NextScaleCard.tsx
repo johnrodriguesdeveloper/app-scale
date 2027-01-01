@@ -14,7 +14,7 @@ export function NextScaleCard({ scale, today }: { scale: ScaleGroup | null; toda
 
   if (!scale) {
     return (
-      <section className="rounded-[28px] bg-primary p-5 text-primary-foreground">
+      <section className="rounded-lg bg-primary p-5 text-primary-foreground">
         <h2 className="text-2xl font-bold tracking-tight">Nenhuma escala marcada</h2>
         <p className="mt-1 text-primary-foreground/90">Quando um líder escalar você, aparece aqui.</p>
       </section>
@@ -27,7 +27,7 @@ export function NextScaleCard({ scale, today }: { scale: ScaleGroup | null; toda
   const hasHour = !!serviceHour(scale.services)
 
   return (
-    <section className="rounded-[28px] bg-primary p-5 text-primary-foreground">
+    <section className="rounded-lg bg-primary p-5 text-primary-foreground">
       <h2 className="text-[15px] text-primary-foreground/90">
         Sua próxima escala, {days === 0 ? "hoje" : days === 1 ? "amanhã" : `em ${days} dias`}
       </h2>

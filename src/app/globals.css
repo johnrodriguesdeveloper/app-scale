@@ -7,7 +7,9 @@
 @custom-variant data-closed (&:where([data-state="closed"]));
 
 :root {
-  --radius: 0.75rem;
+  /* The corners iOS uses: 10px for cards, buttons and fields (rounded-lg), 14px for panels
+     (rounded-xl), 8px for what sits inside them (rounded-md). Circles and tags use rounded-full. */
+  --radius: 0.625rem;
   --background: #eef2fd;
   --foreground: #14161b;
   --card: #ffffff;

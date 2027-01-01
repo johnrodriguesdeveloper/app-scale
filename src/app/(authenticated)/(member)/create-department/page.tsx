@@ -25,7 +25,7 @@ export default function CreateDepartmentPage() {
   return (
     <Page title="Nova equipe" back="/departments">
       <form
-        className="flex flex-col gap-4 rounded-3xl bg-card p-4"
+        className="flex flex-col gap-4 rounded-lg bg-card p-4"
         onSubmit={(e) => {
           e.preventDefault()
           handleSave()

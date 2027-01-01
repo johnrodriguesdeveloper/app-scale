@@ -67,7 +67,7 @@ export default function SchedulePage() {
         {serviceDays.length > 0 ? (
           <div className="flex flex-col gap-3">
             {serviceDays.map((item) => (
-              <div key={item.id} className="rounded-3xl bg-card p-4">
+              <div key={item.id} className="rounded-lg bg-card p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="mb-2 flex items-center">

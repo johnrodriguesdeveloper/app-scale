@@ -31,7 +31,7 @@ export function EveningChoice({ label, hours, value, disabled, partialNotice, on
               disabled={disabled}
               onClick={() => !selected && onChange(answer)}
               className={cn(
-                "min-h-11 rounded-xl px-2 py-2 text-sm font-semibold transition-colors disabled:opacity-50",
+                "min-h-11 rounded-lg px-2 py-2 text-sm font-semibold transition-colors disabled:opacity-50",
                 selected
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-foreground"

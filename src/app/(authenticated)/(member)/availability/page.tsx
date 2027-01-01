@@ -73,7 +73,7 @@ export default function AvailabilityPage() {
       }
     >
       <MonthNav month={currentMonth} onPrev={handlePrevMonth} onNext={handleNextMonth} />
-      <div className="mt-3 rounded-3xl bg-card p-4">
+      <div className="mt-3 rounded-lg bg-card p-4">
         <MonthCalendar
           month={currentMonth}
           days={availabilityDays(expandedCalendar)}
@@ -94,7 +94,7 @@ export default function AvailabilityPage() {
       </p>
 
       {hasDoubleShift && isEditableMonth && (
-        <div className="mt-4 flex items-start gap-3 rounded-2xl bg-primary/15 p-4 text-sm">
+        <div className="mt-4 flex items-start gap-3 rounded-lg bg-primary/15 p-4 text-sm">
           <Info className="mt-0.5 size-4 shrink-0 text-link" />
           <p>
             {hasEveningChoice

@@ -82,7 +82,7 @@ export function PlateSearch() {
           <p className="text-center text-sm text-muted-foreground">Nenhuma placa cadastrada com “{term}”.</p>
         ) : (
           data.map((car) => (
-            <div key={`${car.visitor_id ?? car.user_id} ${car.plate}`} className="rounded-3xl bg-card p-4">
+            <div key={`${car.visitor_id ?? car.user_id} ${car.plate}`} className="rounded-lg bg-card p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 wrap-anywhere">
                   <p className="text-lg font-bold">{car.full_name}</p>
@@ -94,7 +94,6 @@ export function PlateSearch() {
                     <Button
                       size="icon-lg"
                       variant="secondary"
-                      className="rounded-full"
                       aria-label={`Editar carro de ${car.full_name}`}
                       onClick={() =>
                         setEditing({ id: car.visitor_id!, name: car.full_name, phone: car.phone ?? "", plate: car.plate })
@@ -105,7 +104,6 @@ export function PlateSearch() {
                     <Button
                       size="icon-lg"
                       variant="destructive"
-                      className="rounded-full"
                       aria-label={`Excluir carro de ${car.full_name}`}
                       onClick={() =>
                         setRemoving({ visible: true, id: car.visitor_id!, name: car.full_name, plate: car.plate })

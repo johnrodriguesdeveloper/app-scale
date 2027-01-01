@@ -97,7 +97,7 @@ export function MonthCalendar({ month, days, onSelect, onPrev, onNext }: MonthCa
           const day = days.get(dateStr)
           const style = {
             className: cn(
-              "flex aspect-square items-center justify-center rounded-xl text-base font-semibold",
+              "flex aspect-square items-center justify-center rounded-lg text-base font-semibold",
               day ? tones[day.tone] : "text-muted-foreground/70",
               day && "transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               day?.outlined && "ring-2 ring-link ring-inset"

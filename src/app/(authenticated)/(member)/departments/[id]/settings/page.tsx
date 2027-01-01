@@ -28,7 +28,7 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
   return (
     <div>
       <div>
-        <div className="mb-6 rounded-3xl bg-card p-4">
+        <div className="mb-6 rounded-lg bg-card p-4">
           <h2 className="mb-4 text-lg font-bold">Gerenciar Funções</h2>
 
           <div className="mb-6 flex items-center gap-3">
@@ -42,7 +42,7 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
               onClick={addFunction}
               disabled={loading || !newFunctionName.trim()}
               className={cn(
-                "flex items-center justify-center rounded-xl bg-primary p-3 text-primary-foreground",
+                "flex items-center justify-center rounded-lg bg-primary p-3 text-primary-foreground",
                 (loading || !newFunctionName.trim()) && "opacity-50"
               )}
             >
@@ -73,7 +73,7 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
           )}
         </div>
 
-        <div className="mb-10 rounded-3xl bg-card p-4">
+        <div className="mb-10 rounded-lg bg-card p-4">
           <div className="mb-4 flex items-center gap-2">
             <Users className="size-5 text-link" />
             <h2 className="text-lg font-bold">Atribuir Funções</h2>
@@ -112,7 +112,7 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
                         key={func.id}
                         onClick={() => toggleMemberFunction(member.id, func.id, hasFunction)}
                         className={cn(
-                          "rounded-xl border px-4 py-2",
+                          "rounded-lg border px-4 py-2",
                           hasFunction
                             ? "border-primary bg-primary"
                             : "border-border bg-muted"

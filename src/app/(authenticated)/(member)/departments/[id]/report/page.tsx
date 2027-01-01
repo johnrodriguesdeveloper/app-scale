@@ -60,7 +60,7 @@ export default function DepartmentReportPage({
 
   if (loading) return <Loading />
   if (!isLeader) {
-    return <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Somente líderes da equipe podem ver o relatório.</p>
+    return <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Somente líderes da equipe podem ver o relatório.</p>
   }
 
   const rows = getRowsForMonth(month.key)
@@ -108,7 +108,7 @@ export default function DepartmentReportPage({
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Ninguém com esse nome.</p>
+        <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Ninguém com esse nome.</p>
       ) : (
         <List>
           {shown.map((row) => (
@@ -147,13 +147,13 @@ export default function DepartmentReportPage({
               { value: selected?.timesScheduled, label: "escalado" },
               { value: selected?.timesAvailable, label: "disponível" },
             ].map(({ value, label }) => (
-              <p key={label} className="rounded-2xl bg-card p-4 text-muted-foreground">
+              <p key={label} className="rounded-lg bg-card p-4 text-muted-foreground">
                 <span className="block text-2xl font-bold text-foreground">{value}</span>
                 de {servicesCount} cultos {label}
               </p>
             ))}
           </div>
-          <div className="rounded-3xl bg-card p-4">
+          <div className="rounded-lg bg-card p-4">
             <MonthCalendar
               month={month.date}
               days={days}

@@ -91,7 +91,7 @@ export function AddMemberModal({
         <div className="flex-1 overflow-y-auto">
           {step === 1 && mode === "add_member" && (
             <>
-              <div className="mb-4 flex items-center gap-3 rounded-xl bg-card px-4 dark:bg-muted">
+              <div className="mb-4 flex items-center gap-3 rounded-lg bg-card px-4 dark:bg-muted">
                 <Search className="size-4 text-muted-foreground" />
                 <Input
                   value={search.text}
@@ -113,7 +113,7 @@ export function AddMemberModal({
                     key={item.id}
                     onClick={() => setSelectedProfileId(item.id)}
                     className={cn(
-                      "rounded-xl border p-4 text-left",
+                      "rounded-lg border p-4 text-left",
                       selectedProfileId === item.id
                         ? "border-primary bg-primary/10"
                         : "border-transparent bg-card"
@@ -151,7 +151,7 @@ export function AddMemberModal({
                     key={item.id}
                     onClick={() => toggleFunction(item.id)}
                     className={cn(
-                      "flex items-center justify-between rounded-xl border p-4 text-left",
+                      "flex items-center justify-between rounded-lg border p-4 text-left",
                       isSelected ? "border-primary bg-primary/10" : "border-transparent bg-card"
                     )}
                   >

@@ -58,7 +58,7 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
 
 /** Rows in one rounded card, split by thin lines. */
 export function List({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("divide-y divide-border overflow-hidden rounded-3xl bg-card", className)} {...props} />
+  return <div className={cn("divide-y divide-border overflow-hidden rounded-lg bg-card", className)} {...props} />
 }
 
 export const rowClass = "flex min-h-15 w-full items-center gap-3 px-4 py-3 text-left"
@@ -83,7 +83,7 @@ export function RowContent({ icon: Icon, tone = "link", title, detail }: RowCont
   return (
     <>
       {Icon && (
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", tones[tone])}>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-md", tones[tone])}>
           <Icon className="size-5" />
         </span>
       )}
@@ -126,7 +126,7 @@ export function Tag({ tone = "muted", children }: { tone?: keyof typeof tags; ch
 export const pillRowClass = "-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:[scrollbar-width:thin]"
 export const pillClass = (selected: boolean) =>
   cn(
-    "flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+    "flex min-h-11 shrink-0 items-center rounded-lg px-4 text-[15px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
     selected ? "bg-foreground text-background" : "bg-card text-foreground hover:bg-muted"
   )
 

@@ -68,8 +68,8 @@ function DialogContent({
         className={cn(
           "fixed z-50 grid max-h-[88dvh] w-full grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain bg-popover p-5 text-sm text-popover-foreground duration-200 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
           // A sheet that comes up from the bottom on phones, a centered dialog on larger screens.
-          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-[28px] max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-24 max-sm:data-closed:slide-out-to-bottom-24",
-          "sm:top-1/2 sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:ring-1 sm:ring-border sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95",
+          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-xl max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-24 max-sm:data-closed:slide-out-to-bottom-24",
+          "sm:top-1/2 sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:ring-1 sm:ring-border sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95",
           className
         )}
         {...props}

@@ -13,7 +13,7 @@ export function BirthdayCard({ people }: { people: BirthdayPerson[] }) {
   if (people.length === 0) return null
 
   return (
-    <div className="rounded-3xl bg-card p-4">
+    <div className="rounded-lg bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
         <Cake className="size-5 text-link" />
         <p className="text-sm font-bold">Aniversariantes hoje</p>
@@ -23,7 +23,7 @@ export function BirthdayCard({ people }: { people: BirthdayPerson[] }) {
         {people.map((person) => (
           <div
             key={person.user_id}
-            className="flex items-center justify-between rounded-2xl bg-muted/40 px-3 py-2"
+            className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2"
           >
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{person.full_name}</p>

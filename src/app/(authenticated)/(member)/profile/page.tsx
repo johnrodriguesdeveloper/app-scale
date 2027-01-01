@@ -73,7 +73,7 @@ export default function ProfilePage() {
 
       <SectionTitle>Meus dados</SectionTitle>
       <form
-        className="flex flex-col gap-4 rounded-3xl bg-card p-4"
+        className="flex flex-col gap-4 rounded-lg bg-card p-4"
         onSubmit={(e) => {
           e.preventDefault()
           handleSaveProfile()

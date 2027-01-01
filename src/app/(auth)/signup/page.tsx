@@ -32,9 +32,9 @@ export default function SignupPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-[28px] bg-card p-6 sm:p-8">
+      <div className="w-full max-w-md rounded-lg bg-card p-6 sm:p-8">
         <div className="mb-8 flex flex-col items-center">
-          <div className="mb-5 rounded-3xl bg-primary p-4">
+          <div className="mb-5 rounded-xl bg-primary p-4">
             <UserPlus className="size-8 text-primary-foreground" />
           </div>
           <h1 className="mb-2 text-3xl font-bold tracking-tight">Criar Conta</h1>

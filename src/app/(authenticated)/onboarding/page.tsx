@@ -129,7 +129,7 @@ export default function OnboardingPage() {
               key={dept.id}
               onClick={() => handleSelectDepartment(dept)}
               className={cn(
-                "flex items-center justify-between rounded-2xl border-2 p-4 text-left transition-colors",
+                "flex items-center justify-between rounded-lg border-2 p-4 text-left transition-colors",
                 selectedDepartment?.id === dept.id
                   ? "border-primary bg-primary/10"
                   : "border-transparent bg-card"
@@ -157,7 +157,7 @@ export default function OnboardingPage() {
               key={sub.id}
               onClick={() => setSelectedSubDepartment(sub)}
               className={cn(
-                "flex items-center justify-between rounded-2xl border-2 p-4 text-left transition-colors",
+                "flex items-center justify-between rounded-lg border-2 p-4 text-left transition-colors",
                 selectedSubDepartment?.id === sub.id
                   ? "border-primary bg-primary/10"
                   : "border-transparent bg-card"
@@ -189,7 +189,7 @@ export default function OnboardingPage() {
                   key={func.id}
                   onClick={() => toggleFunction(func.id)}
                   className={cn(
-                    "flex items-center rounded-2xl border-2 p-4 text-left transition-colors",
+                    "flex items-center rounded-lg border-2 p-4 text-left transition-colors",
                     isSelected ? "border-primary bg-primary/10" : "border-transparent bg-card"
                   )}
                 >

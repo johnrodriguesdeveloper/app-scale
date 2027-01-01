@@ -119,7 +119,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
                   aria-pressed={selected}
                   onClick={() => setSelectedKey(key)}
                   className={cn(
-                    "min-w-26 shrink-0 rounded-2xl px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    "min-w-26 shrink-0 rounded-lg px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     selected ? "bg-foreground text-background" : "bg-card hover:bg-muted"
                   )}
                 >
@@ -155,7 +155,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
       )}
 
       <Sheet open={showMemberSelect} onOpenChange={setShowMemberSelect}>
-        <SheetContent className="gap-0 overflow-hidden rounded-l-[28px] border-border data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-md">
+        <SheetContent className="gap-0 overflow-hidden rounded-l-xl border-border data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-md">
           <div className="flex flex-col gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
             <SheetTitle className="flex min-h-8 items-center pr-12 text-xl leading-tight font-bold">{selectedCell?.functionName}</SheetTitle>
             <SheetDescription className="first-letter:uppercase">
@@ -179,7 +179,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {shownMembers.length === 0 ? (
-              <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+              <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">
                 {available.length ? "Ninguém disponível com esse nome."
                   : isSelectedCellFilled
                     ? "Ninguém mais disponível para esta função."

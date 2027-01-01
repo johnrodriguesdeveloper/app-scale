@@ -26,7 +26,7 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
     <div>
       <h2 className="mb-3 text-lg font-bold">Líderes</h2>
       <div>
-        <div className="flex items-center gap-3 rounded-xl border border-input bg-card px-4 dark:bg-muted">
+        <div className="flex items-center gap-3 rounded-lg border border-input bg-card px-4 dark:bg-muted">
           <Search className="size-5 text-muted-foreground" />
           <Input
             placeholder="Buscar membro para virar líder"
@@ -54,7 +54,7 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
                 <button
                   key={user.id}
                   onClick={() => handleAddLeader(user.id)}
-                  className="flex items-center gap-3 rounded-2xl bg-card p-3 text-left"
+                  className="flex items-center gap-3 rounded-lg bg-card p-3 text-left"
                 >
                   <MemberAvatar
                     avatarUrl={user.avatar_url}
@@ -91,7 +91,7 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
             {leaders.map((leader) => (
               <div
                 key={leader.id}
-                className="rounded-3xl bg-card p-4"
+                className="rounded-lg bg-card p-4"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex flex-1 items-center gap-3">
@@ -110,7 +110,7 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
                   <button
                     onClick={() => requestRemoveLeader(leader.id, leader.profiles.full_name)}
                     aria-label={`Remover ${leader.profiles.full_name} da liderança`}
-                    className="flex size-11 items-center justify-center rounded-full bg-destructive/15"
+                    className="flex size-11 items-center justify-center rounded-lg bg-destructive/15"
                   >
                     <Trash2 className="size-4 text-destructive" />
                   </button>
@@ -119,7 +119,7 @@ export default function DepartmentLeadersPage({ params }: { params: Promise<{ id
             ))}
           </div>
         ) : (
-          <div className="flex flex-col items-center rounded-3xl bg-card p-6 text-center">
+          <div className="flex flex-col items-center rounded-lg bg-card p-6 text-center">
             <ShieldCheck className="size-8 text-muted-foreground" />
             <p className="mt-2 text-muted-foreground">Nenhum líder definido ainda</p>
             <p className="mt-1 text-sm text-muted-foreground">
