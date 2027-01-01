@@ -6,14 +6,34 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Car, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { formatPhone } from "@/lib/phone"
+import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { cleanPlate, savePlate } from "./plate"
 
-// Shown on the home page until the person answers. Later changes happen in the profile.
-export function CarCard({ answered }: { answered: boolean }) {
+async function savePhone(phone: string) {
+  if (phone.length < 14) throw new Error("Preencha o WhatsApp com DDD.")
+  const supabase = createClient()
+  const user = await getSessionUser(supabase)
+  if (!user) throw new Error("Entre novamente para salvar.")
+  const { error } = await supabase.from("profiles").update({ phone }).eq("user_id", user.id)
+  if (error) throw new Error("Não foi possível salvar. Tente novamente.")
+}
+
+// Shown on the home page until the person answers, and while someone with a plate has no phone. Later changes happen in the profile.
+export function CarCard({
+  answered,
+  savedPlate,
+  needsPhone,
+}: {
+  answered: boolean
+  savedPlate: string
+  needsPhone: boolean
+}) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [step, setStep] = useState<"ask" | "plate" | "done">("ask")
-  const [plate, setPlate] = useState("")
+  const [step, setStep] = useState<"ask" | "plate" | "done">(savedPlate ? "plate" : "ask")
+  const [plate, setPlate] = useState(savedPlate)
+  const [phone, setPhone] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
@@ -21,6 +41,7 @@ export function CarCard({ answered }: { answered: boolean }) {
     setSaving(true)
     setError("")
     try {
+      if (value && needsPhone) await savePhone(phone)
       await savePlate(value)
       void queryClient.invalidateQueries({ queryKey: ["profile"] })
       setStep("done")
@@ -39,7 +60,9 @@ export function CarCard({ answered }: { answered: boolean }) {
     <section className="rounded-3xl border border-primary/30 bg-primary/10 p-5 shadow-sm">
       <div className="flex items-center gap-3">
         <Car className="size-6 shrink-0 text-primary" />
-        <h2 className="text-lg font-bold">{step === "done" ? "Obrigado!" : "Você tem carro?"}</h2>
+        <h2 className="text-lg font-bold">
+          {step === "done" ? "Obrigado!" : savedPlate && step === "plate" ? "Falta o seu WhatsApp" : "Você tem carro?"}
+        </h2>
       </div>
 
       {step === "done" && (
@@ -72,7 +95,7 @@ export function CarCard({ answered }: { answered: boolean }) {
           </label>
           <Input
             id="car-plate"
-            autoFocus
+            autoFocus={!savedPlate}
             required
             autoComplete="off"
             autoCapitalize="characters"
@@ -81,12 +104,29 @@ export function CarCard({ answered }: { answered: boolean }) {
             value={plate}
             onChange={(event) => setPlate(cleanPlate(event.target.value))}
           />
+          {needsPhone && (
+            <div className="mt-3">
+              <label htmlFor="car-phone" className="text-sm text-muted-foreground">
+                Seu WhatsApp, para o Diaconato chamar você
+              </label>
+              <Input
+                id="car-phone"
+                type="tel"
+                required
+                autoComplete="tel-national"
+                placeholder="(DD) 99999-9999"
+                className="mt-2 h-12 bg-background text-center text-lg font-bold"
+                value={phone}
+                onChange={(event) => setPhone(formatPhone(event.target.value))}
+              />
+            </div>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
             Só a coordenação e os líderes do Diaconato e a administração podem consultar. Eles veem seu nome, a placa e o WhatsApp.
           </p>
           <div className="mt-3 flex gap-2">
             <Button type="submit" size="lg" className="flex-1" disabled={saving}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : "Salvar placa"}
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Salvar"}
             </Button>
             <Button type="button" size="lg" variant="outline" disabled={saving} onClick={() => setStep("ask")}>
               Voltar

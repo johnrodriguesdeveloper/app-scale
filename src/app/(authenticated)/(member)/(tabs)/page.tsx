@@ -19,7 +19,7 @@ function formatScaleDate(dateString: string) {
 
 export default async function HomePage() {
   const { supabase, user } = await getAuthenticatedClient()
-  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }, { data: leads }, vehicle, { data: canSearchPlates }] = await Promise.all([
+  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }, { data: leads }, vehicle, { data: canSearchPlates }, { data: own }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).single(),
     supabase
       .from("rosters")
@@ -36,9 +36,11 @@ export default async function HomePage() {
     supabase.from("department_leaders").select("id").eq("user_id", user.id).limit(1),
     supabase.from("member_vehicles").select("plate").eq("user_id", user.id).maybeSingle(),
     supabase.rpc("can_search_plates"),
+    supabase.rpc("profile_contacts", { p_user_ids: [user.id] }),
   ])
 
   const userName = profile?.full_name?.split(" ")[0] || "Membro"
+  const needsPhone = !!own && !own[0]?.phone
   const avatarUrl = profile?.avatar_url
   const pending = new Map<string, { name?: string; count: number }>()
   for (const { department_id, departments } of requests ?? []) {
@@ -76,7 +78,11 @@ export default async function HomePage() {
           </Link>
         ))}
 
-        <CarCard answered={!!vehicle.data || !!vehicle.error} />
+        <CarCard
+          answered={!!vehicle.error || (!!vehicle.data && !(vehicle.data.plate && needsPhone))}
+          savedPlate={vehicle.data?.plate ?? ""}
+          needsPhone={needsPhone}
+        />
 
         {canSearchPlates && (
           <Link

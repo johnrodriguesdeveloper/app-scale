@@ -8,6 +8,7 @@ import { createClient, getSessionUser } from "@/lib/supabase/client"
 import type { FeedbackModalProps } from "@/types/ui"
 import type { UserProfile } from "@/types/profile"
 import { resizeImage } from "@/lib/image"
+import { formatPhone } from "@/lib/phone"
 import { cleanPlate, savePlate } from "@/features/vehicles/plate"
 
 const AVATAR_MAX_BYTES = 8 * 1024 * 1024
@@ -75,15 +76,7 @@ export function useProfile() {
     setEditingBirthDate(formatted)
   }
 
-  const handlePhoneChange = (text: string) => {
-    let cleaned = text.replace(/\D/g, "")
-    if (cleaned.length > 11) cleaned = cleaned.substring(0, 11)
-    let formatted = cleaned
-    if (cleaned.length > 2) formatted = `(${cleaned.slice(0, 2)}) ${cleaned.slice(2)}`
-    if (cleaned.length > 7)
-      formatted = `(${cleaned.slice(0, 2)}) ${cleaned.slice(2, 7)}-${cleaned.slice(7)}`
-    setEditingPhone(formatted)
-  }
+  const handlePhoneChange = (text: string) => setEditingPhone(formatPhone(text))
 
   const showModal = (type: "success" | "error", title: string, message: string) => {
     setModalConfig({ visible: true, type, title, message })

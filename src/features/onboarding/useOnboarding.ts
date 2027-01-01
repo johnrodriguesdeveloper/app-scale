@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { formatPhone } from "@/lib/phone"
 import type { FeedbackModalProps } from "@/types/ui"
 import type { OnboardingDepartment, OnboardingFunctionItem } from "@/types/onboarding"
 
@@ -54,15 +55,7 @@ export function useOnboarding() {
     setBirthDate(formatted)
   }
 
-  const handlePhoneChange = (text: string) => {
-    let cleaned = text.replace(/\D/g, "")
-    if (cleaned.length > 11) cleaned = cleaned.substring(0, 11)
-    let formatted = cleaned
-    if (cleaned.length > 2) formatted = `(${cleaned.slice(0, 2)}) ${cleaned.slice(2)}`
-    if (cleaned.length > 7)
-      formatted = `(${cleaned.slice(0, 2)}) ${cleaned.slice(2, 7)}-${cleaned.slice(7)}`
-    setPhone(formatted)
-  }
+  const handlePhoneChange = (text: string) => setPhone(formatPhone(text))
 
   // Returns the pending request, or opens the app once a leader has approved it.
   const loadStatus = async (userId: string) => {
