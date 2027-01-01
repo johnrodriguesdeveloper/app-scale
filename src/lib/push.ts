@@ -1,4 +1,4 @@
-import webpush from "web-push"
+import { sendNotification, setVapidDetails } from "web-push"
 import type { createServiceRoleClient } from "@/lib/supabase/service-role"
 import type { Database } from "@/types/database"
 
@@ -14,7 +14,7 @@ export interface PushMessage {
 async function sendOne(subscription: Database["public"]["Tables"]["push_subscriptions"]["Row"], payload: string) {
   try {
     await Promise.race([
-      webpush.sendNotification(
+      sendNotification(
         {
           endpoint: subscription.endpoint,
           keys: { p256dh: subscription.p256dh, auth: subscription.auth },
@@ -37,7 +37,7 @@ export async function sendPush(
   supabase: ReturnType<typeof createServiceRoleClient>,
   messages: PushMessage[]
 ) {
-  webpush.setVapidDetails(
+  setVapidDetails(
     "mailto:contato@escalaverbo.app",
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
     process.env.VAPID_PRIVATE_KEY!
