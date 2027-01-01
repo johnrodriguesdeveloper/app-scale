@@ -8,6 +8,7 @@ import { createClient, getSessionUser } from "@/lib/supabase/client"
 import type { FeedbackModalProps } from "@/types/ui"
 import type { UserProfile } from "@/types/profile"
 import { resizeImage } from "@/lib/image"
+import { cleanPlate, savePlate } from "@/features/vehicles/plate"
 
 const AVATAR_MAX_BYTES = 8 * 1024 * 1024
 const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"]
@@ -18,12 +19,13 @@ async function fetchProfile(supabase: ReturnType<typeof createClient>): Promise<
   const user = await getSessionUser(supabase)
   if (!user) return null
 
-  const [{ data }, contacts] = await Promise.all([
+  const [{ data }, contacts, { data: vehicle }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).single().throwOnError(),
     fetchContacts([user.id]),
+    supabase.from("member_vehicles").select("plate").eq("user_id", user.id).maybeSingle().throwOnError(),
   ])
   const own = contacts.get(user.id)
-  return { ...data, phone: own?.phone ?? null, birth_date: own?.birth_date ?? null }
+  return { ...data, phone: own?.phone ?? null, birth_date: own?.birth_date ?? null, plate: vehicle?.plate ?? null }
 }
 
 export function useProfile() {
@@ -39,6 +41,7 @@ export function useProfile() {
   const [editingName, setEditingName] = useState("")
   const [editingPhone, setEditingPhone] = useState("")
   const [editingBirthDate, setEditingBirthDate] = useState("")
+  const [editingPlate, setEditingPlate] = useState("")
   const initialized = useRef(false)
 
   useEffect(() => {
@@ -47,6 +50,7 @@ export function useProfile() {
 
     setEditingName(profile.full_name || "")
     setEditingPhone(profile.phone || "")
+    setEditingPlate(profile.plate || "")
 
     if (profile.birth_date) {
       const [year, month, day] = profile.birth_date.split("-")
@@ -103,6 +107,9 @@ export function useProfile() {
         const [day, month, year] = editingBirthDate.split("/")
         isoDate = `${year}-${month}-${day}`
       }
+
+      // Only a change counts as an answer, so the home page still asks those who left it blank.
+      if (editingPlate !== (profile?.plate ?? "")) await savePlate(editingPlate)
 
       const { error } = await supabase
         .from("profiles")
@@ -188,6 +195,8 @@ export function useProfile() {
     setEditingName,
     editingPhone,
     editingBirthDate,
+    editingPlate,
+    handlePlateChange: (text: string) => setEditingPlate(cleanPlate(text)),
     modalConfig,
     handleDateChange,
     handlePhoneChange,

@@ -468,6 +468,32 @@ export type Database = {
           },
         ]
       }
+      member_vehicles: {
+        Row: {
+          plate: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          plate?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          plate?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_vehicles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_log: {
         Row: {
           id: string
@@ -702,6 +728,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      can_search_plates: { Args: never; Returns: boolean }
       get_available_members_by_function: {
         Args: {
           p_date: string
@@ -733,6 +760,10 @@ export type Database = {
           id: string
           phone: string | null
         }[]
+      }
+      search_plates: {
+        Args: { p_term: string }
+        Returns: { full_name: string; plate: string; user_id: string }[]
       }
     }
     Enums: {

@@ -1,10 +1,11 @@
 import { MemberLink as Link } from "@/components/nav/member-link"
-import { Calendar, ChevronRight, Clock, MapPin, UserPlus } from "lucide-react"
+import { Calendar, Car, ChevronRight, Clock, MapPin, UserPlus } from "lucide-react"
 import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { getAuthenticatedClient } from "@/lib/supabase/server"
 import { getTodayDateStr } from "@/lib/today"
 import { NotificationShortcut } from "@/components/nav/notification-shortcut"
+import { CarCard } from "@/features/vehicles/CarCard"
 import { BirthdayCard } from "@/components/home/birthday-card"
 import { MemberAvatar } from "@/components/MemberAvatar"
 
@@ -18,7 +19,7 @@ function formatScaleDate(dateString: string) {
 
 export default async function HomePage() {
   const { supabase, user } = await getAuthenticatedClient()
-  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }, { data: leads }] = await Promise.all([
+  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }, { data: leads }, vehicle, { data: canSearchPlates }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).single(),
     supabase
       .from("rosters")
@@ -33,6 +34,8 @@ export default async function HomePage() {
     // Leaders and admins only see requests they can answer.
     supabase.from("department_join_requests").select("department_id, departments(name)").neq("user_id", user.id),
     supabase.from("department_leaders").select("id").eq("user_id", user.id).limit(1),
+    supabase.from("member_vehicles").select("plate").eq("user_id", user.id).maybeSingle(),
+    supabase.rpc("can_search_plates"),
   ])
 
   const userName = profile?.full_name?.split(" ")[0] || "Membro"
@@ -72,6 +75,24 @@ export default async function HomePage() {
             <ChevronRight className="size-5 text-muted-foreground" />
           </Link>
         ))}
+
+        <CarCard answered={!!vehicle.data || !!vehicle.error} />
+
+        {canSearchPlates && (
+          <Link
+            href="/plates"
+            className="flex items-center rounded-3xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/50"
+          >
+            <div className="mr-5 flex size-14 items-center justify-center rounded-2xl bg-primary/10">
+              <Car className="size-6 text-primary" />
+            </div>
+            <div className="flex-1">
+              <p className="text-xl font-bold">Buscar placa</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">Descubra de quem é o carro</p>
+            </div>
+            <ChevronRight className="size-5 text-muted-foreground" />
+          </Link>
+        )}
 
         <Link
           href="/my-scales"
