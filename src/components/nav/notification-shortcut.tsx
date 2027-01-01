@@ -3,7 +3,7 @@
 import { Bell, ChevronRight } from "lucide-react"
 import { usePushSubscription } from "@/features/pwa/usePushSubscription"
 
-export function NotificationShortcut() {
+export function NotificationShortcut({ isLeader }: { isLeader: boolean }) {
   const { isSupported, isSubscribed, loading, subscribe } = usePushSubscription()
 
   if (!isSupported || isSubscribed) return null
@@ -20,7 +20,9 @@ export function NotificationShortcut() {
       <div className="flex-1">
         <p className="text-xl font-bold">Ativar Notificações</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Receba lembretes de escala e disponibilidade
+          {isLeader
+            ? "Receba pedidos de entrada e lembretes de escala e disponibilidade"
+            : "Receba lembretes de escala e disponibilidade"}
         </p>
       </div>
       <ChevronRight className="size-5 text-muted-foreground" />

@@ -18,7 +18,7 @@ function formatScaleDate(dateString: string) {
 
 export default async function HomePage() {
   const { supabase, user } = await getAuthenticatedClient()
-  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }] = await Promise.all([
+  const [{ data: profile }, { data: nextScale }, { data: birthdayPeople }, { data: requests }, { data: leads }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("user_id", user.id).single(),
     supabase
       .from("rosters")
@@ -32,6 +32,7 @@ export default async function HomePage() {
     supabase.rpc("birthdays_today"),
     // Leaders and admins only see requests they can answer.
     supabase.from("department_join_requests").select("department_id, departments(name)").neq("user_id", user.id),
+    supabase.from("department_leaders").select("id").eq("user_id", user.id).limit(1),
   ])
 
   const userName = profile?.full_name?.split(" ")[0] || "Membro"
@@ -128,7 +129,7 @@ export default async function HomePage() {
           <ChevronRight className="size-5 text-muted-foreground" />
         </Link>
 
-        <NotificationShortcut />
+        <NotificationShortcut isLeader={!!leads?.length} />
       </div>
     </div>
   )

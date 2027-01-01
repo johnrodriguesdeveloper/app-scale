@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import webpush from "web-push"
+import { sendPush } from "@/lib/push"
 import { createServiceRoleClient } from "@/lib/supabase/service-role"
 import {
   AVAILABILITY_DEADLINE_DAY,
@@ -89,27 +89,6 @@ async function buildDeadlineReminders(
   }))
 }
 
-async function sendOne(subscription: Database["public"]["Tables"]["push_subscriptions"]["Row"], payload: string) {
-  try {
-    await Promise.race([
-      webpush.sendNotification(
-        {
-          endpoint: subscription.endpoint,
-          keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-        },
-        payload
-      ),
-      new Promise((_resolve, reject) =>
-        setTimeout(() => reject(new Error("web-push send timed out")), 10_000)
-      ),
-    ])
-    return null
-  } catch (error) {
-    const statusCode = (error as { statusCode?: number }).statusCode
-    return statusCode === 404 || statusCode === 410 ? subscription.id : null
-  }
-}
-
 async function sendAndLog(
   supabase: ReturnType<typeof createServiceRoleClient>,
   notifications: PendingNotification[]
@@ -129,35 +108,10 @@ async function sendAndLog(
   const pending = notifications.filter((n) => !alreadySent.has(`${n.userId}:${n.type}:${n.targetDate}`))
   if (pending.length === 0) return 0
 
-  const pendingUserIds = Array.from(new Set(pending.map((n) => n.userId)))
-  const { data: subscriptions } = await supabase
-    .from("push_subscriptions")
-    .select("*")
-    .in("user_id", pendingUserIds)
-
-  const subscriptionsByUser = new Map<string, typeof subscriptions>()
-  for (const subscription of subscriptions ?? []) {
-    const list = subscriptionsByUser.get(subscription.user_id) ?? []
-    list.push(subscription)
-    subscriptionsByUser.set(subscription.user_id, list)
-  }
-
-  const results = await Promise.all(
-    pending.map((notification) => {
-      const payload = JSON.stringify({
-        title: notification.title,
-        body: notification.body,
-        url: notification.url,
-      })
-      const userSubscriptions = subscriptionsByUser.get(notification.userId) ?? []
-      return Promise.all(userSubscriptions.map((subscription) => sendOne(subscription, payload)))
-    })
+  await sendPush(
+    supabase,
+    pending.map(({ userId, title, body, url }) => ({ userId, title, body, url }))
   )
-
-  const expiredIds = results.flat().filter((id): id is string => id !== null)
-  if (expiredIds.length > 0) {
-    await supabase.from("push_subscriptions").delete().in("id", expiredIds)
-  }
 
   await supabase.from("notification_log").insert(
     pending.map((n) => ({ user_id: n.userId, type: n.type, target_date: n.targetDate }))
@@ -174,12 +128,6 @@ export async function GET(request: NextRequest) {
   if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return new NextResponse("Unauthorized", { status: 401 })
   }
-
-  webpush.setVapidDetails(
-    "mailto:contato@escalaverbo.app",
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-    process.env.VAPID_PRIVATE_KEY!
-  )
 
   const supabase = createServiceRoleClient()
   const today = getToday(request)

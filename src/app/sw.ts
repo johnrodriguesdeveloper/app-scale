@@ -56,11 +56,12 @@ serwist.registerCapture(
 );
 
 self.addEventListener("push", (event) => {
-  const data = event.data?.json() as { title?: string; body?: string; url?: string } | undefined;
+  const data = event.data?.json() as { title?: string; body?: string; url?: string; tag?: string } | undefined;
   event.waitUntil(
     self.registration.showNotification(data?.title ?? "Escala Verbo", {
       body: data?.body,
       icon: "/icons/icon-192.png",
+      tag: data?.tag,
       data: { url: data?.url ?? "/" },
     }),
   );

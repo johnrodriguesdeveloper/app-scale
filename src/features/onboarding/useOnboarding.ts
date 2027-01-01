@@ -261,6 +261,9 @@ export function useOnboarding() {
 
       if (requestError) throw requestError
 
+      // The request is saved and shows up in the app even if this notification fails.
+      void fetch("/api/push/join-request", { method: "POST", keepalive: true }).catch(() => {})
+
       setNotice("")
       setPendingDepartment((selectedSubDepartment ?? selectedDepartment)!.name)
     } catch (error) {
