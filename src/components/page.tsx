@@ -17,7 +17,7 @@ interface PageProps {
 
 export function Page({ title, subtitle, back, action, children }: PageProps) {
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-10">
+    <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-10 md:pt-6">
       <header className="mb-5 flex items-center gap-3">
         {back && <BackLink href={back} />}
         <div className="min-w-0 flex-1">
@@ -31,11 +31,17 @@ export function Page({ title, subtitle, back, action, children }: PageProps) {
   )
 }
 
+/** On phones it sits in the top bar, where the main pages have the menu button. */
 export function BackLink({ href }: { href: string }) {
   return (
-    <Button asChild variant="secondary" size="icon-lg" className="rounded-full">
+    <Button
+      asChild
+      variant="ghost"
+      size="icon-lg"
+      className="rounded-full max-md:fixed max-md:top-[calc(0.5rem+env(safe-area-inset-top))] max-md:left-1 max-md:z-40 max-md:size-12"
+    >
       <MemberLink href={href} aria-label="Voltar">
-        <ArrowLeft className="size-5" />
+        <ArrowLeft className="size-6" />
       </MemberLink>
     </Button>
   )

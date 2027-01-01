@@ -56,14 +56,19 @@ export default function DepartmentLayout({ params, children }: { params: Promise
   }, [segment, tabs.length])
 
   if (!loading && !department) {
-    return <p className="p-10 text-center text-muted-foreground">Equipe não encontrada.</p>
+    return (
+      <div className="p-10 text-center text-muted-foreground">
+        <BackLink href="/departments" />
+        <p>Equipe não encontrada.</p>
+      </div>
+    )
   }
 
   // Leadership and settings open from the general page.
   const current = tabs.some((tab) => tab.segment === segment) ? segment : null
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-10">
+    <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-10 md:pt-6">
       <header className="flex min-h-11 items-center gap-3">
         <BackLink href={department?.parent_id ? `/departments/${department.parent_id}` : "/departments"} />
         <div className="min-w-0 flex-1">

@@ -108,7 +108,7 @@ export default function SchedulePage() {
 
       <button
         onClick={handleOpenAdd}
-        className="fixed right-5 bottom-28 z-30 flex md:bottom-6 size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
+        className="fixed right-5 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
       >
         <Plus className="size-6" />
       </button>

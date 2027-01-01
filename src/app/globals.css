@@ -108,3 +108,93 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Phone menu: the panel opens as a circle from the menu button, whose bars turn into an X. */
+.menu-bars > span {
+  height: 3px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.menu-panel[data-state="open"] .menu-bars > span {
+  &:nth-child(1) {
+    transform: translateY(8px) rotate(45deg);
+  }
+  &:nth-child(2) {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  &:nth-child(3) {
+    transform: translateY(-8px) rotate(-45deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-panel {
+    --menu-button: 28px calc(env(safe-area-inset-top) + 32px);
+    --menu-full: calc(100vh + 19rem);
+
+    &[data-state="open"] {
+      animation: menu-reveal 520ms cubic-bezier(0.4, 0.1, 0.2, 1);
+    }
+    &[data-state="closed"] {
+      animation: menu-hide 300ms cubic-bezier(0.5, 0, 0.6, 1) forwards;
+    }
+    & .menu-bars > span {
+      transition: transform 300ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 150ms;
+    }
+    &[data-state="open"] .menu-bars > span {
+      @starting-style {
+        opacity: 1;
+        transform: none;
+      }
+    }
+    &[data-state="open"] .menu-item {
+      animation: menu-item-in 380ms cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+    }
+  }
+
+  .menu-overlay[data-state="open"] {
+    animation: menu-fade-in 300ms ease-out;
+  }
+  .menu-overlay[data-state="closed"] {
+    animation: menu-fade-out 300ms ease-in forwards;
+  }
+}
+
+@keyframes menu-reveal {
+  from {
+    clip-path: circle(0 at var(--menu-button));
+  }
+  to {
+    clip-path: circle(var(--menu-full) at var(--menu-button));
+  }
+}
+
+@keyframes menu-hide {
+  from {
+    clip-path: circle(var(--menu-full) at var(--menu-button));
+  }
+  to {
+    clip-path: circle(0 at var(--menu-button));
+  }
+}
+
+@keyframes menu-item-in {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes menu-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes menu-fade-out {
+  to {
+    opacity: 0;
+  }
+}

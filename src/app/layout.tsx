@@ -33,7 +33,7 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: dark)", color: "#0a0e1c" },
     { media: "(prefers-color-scheme: light)", color: "#eef2fd" },
   ],
-  // Lets the bottom menu and the sheets keep clear of the phone's home bar.
+  // Lets the menu and the sheets keep clear of the phone's status and home bars.
   viewportFit: "cover",
 };
 

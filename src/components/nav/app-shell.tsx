@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { preloadWhenIdle } from "@/lib/preload"
 import { navItems } from "./nav-items"
 import { InstallAppButton } from "./install-app-button"
+import { MobileMenu } from "./mobile-menu"
 import { cn } from "@/lib/utils"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -65,29 +66,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <InstallAppButton className="mt-auto w-full" />
       </aside>
 
-      <main className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
+      <MobileMenu items={items} />
 
-      <nav
-        aria-label="Menu"
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card px-1 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
-      >
-        {items.map(({ href, label, icon: Icon, isActive }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "flex flex-1 flex-col items-center gap-0.5 text-xs font-semibold",
-              isActive ? "text-link" : "text-muted-foreground"
-            )}
-          >
-            <span className={cn("rounded-full px-4 py-1 transition-colors", isActive && "bg-primary/15")}>
-              <Icon className="size-[22px]" />
-            </span>
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <main className="min-w-0 flex-1 pb-[env(safe-area-inset-bottom)]">{children}</main>
     </div>
   )
 }
