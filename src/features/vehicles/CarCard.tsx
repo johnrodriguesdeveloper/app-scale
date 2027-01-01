@@ -74,14 +74,19 @@ export function CarCard({
       )}
 
       {step === "ask" && (
-        <div className="mt-4 flex gap-2">
-          <Button size="lg" className="flex-1" disabled={saving} onClick={() => setStep("plate")}>
-            Sim
-          </Button>
-          <Button size="lg" variant="outline" className="flex-1" disabled={saving} onClick={() => save([])}>
-            {saving ? <Loader2 className="size-4 animate-spin" /> : "Não"}
-          </Button>
-        </div>
+        <>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Queremos saber para chamar você mais rápido, caso seja preciso falar sobre o carro durante o culto.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button size="lg" className="flex-1" disabled={saving} onClick={() => setStep("plate")}>
+              Sim
+            </Button>
+            <Button size="lg" variant="outline" className="flex-1" disabled={saving} onClick={() => save([])}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Não"}
+            </Button>
+          </div>
+        </>
       )}
 
       {step === "plate" && (
