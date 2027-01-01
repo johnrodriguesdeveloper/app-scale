@@ -18,6 +18,7 @@ export default function AvailabilityPage() {
     expandedCalendar,
     loading,
     saving,
+    hasDoubleShift,
     isEditableMonth,
     dayOfMonth,
     handlePrevMonth,
@@ -73,6 +74,16 @@ export default function AvailabilityPage() {
           </div>
         )}
 
+        {hasDoubleShift && isEditableMonth && (
+          <div className="mb-6 flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3">
+            <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+            <p className="text-xs font-medium text-primary">
+              Quem toca no domingo à noite toca nos cultos das 17h e das 19h. Ao mudar um, o outro
+              muda junto.
+            </p>
+          </div>
+        )}
+
         <h2 className="mb-3 text-lg font-bold">Rotina Semanal (Padrão)</h2>
         <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           {serviceDays.map((day, index) => {
@@ -92,7 +103,7 @@ export default function AvailabilityPage() {
                 </div>
                 <Switch
                   checked={isOn}
-                  disabled={!isEditableMonth}
+                  disabled={!isEditableMonth || saving[day.id]}
                   onCheckedChange={(val) => handleToggleRoutine(day.id, val)}
                 />
               </div>

@@ -35,21 +35,39 @@ export const fullDayNames = [
   "Sábado",
 ]
 
+// service_days has no time column; the hour is only part of the name.
+const SUNDAY_EVENING_NAME = /\b(17|19)\s*(h|:)/i
+
 interface RoutineData {
   serviceDays: ServiceDay[]
   availability: AvailabilityRoutine[]
+  /** Sunday evening services that always share one answer; empty when the member has no double shift. */
+  linkedServiceIds: string[]
 }
 
 async function fetchRoutineData(supabase: ReturnType<typeof createClient>): Promise<RoutineData> {
   const user = await getSessionUser(supabase)
-  if (!user) return { serviceDays: [], availability: [] }
+  if (!user) return { serviceDays: [], availability: [], linkedServiceIds: [] }
 
-  const [{ data: serviceData }, { data: routineData }] = await Promise.all([
+  const [{ data: serviceData }, { data: routineData }, { data: doubleShift }] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week", { ascending: true }),
     supabase.from("availability_routine").select("*").eq("user_id", user.id),
+    // Throws so a failed request never lets the member answer the two services differently.
+    supabase
+      .from("departments")
+      .select("id, department_members!inner(user_id)")
+      .eq("is_double_shift_sunday", true)
+      .eq("department_members.user_id", user.id)
+      .limit(1)
+      .throwOnError(),
   ])
 
-  return { serviceDays: serviceData || [], availability: routineData || [] }
+  const serviceDays = serviceData || []
+  const linkedServiceIds = doubleShift.length
+    ? serviceDays.filter((s) => s.day_of_week === 0 && SUNDAY_EVENING_NAME.test(s.name ?? "")).map((s) => s.id)
+    : []
+
+  return { serviceDays, availability: routineData || [], linkedServiceIds }
 }
 
 async function fetchMonthExceptions(
@@ -131,6 +149,11 @@ export function useAvailability() {
   })
 
   const serviceDays = routineData?.serviceDays ?? []
+  const linkedServiceIds = routineData?.linkedServiceIds ?? []
+  const withLinked = (serviceDayId: string) =>
+    linkedServiceIds.includes(serviceDayId) ? linkedServiceIds : [serviceDayId]
+  const savingKeys = (keys: string[], value: boolean) =>
+    setSaving((prev) => ({ ...prev, ...Object.fromEntries(keys.map((key) => [key, value])) }))
   const liveAvailability = routineData?.availability
   const availability = useMemo<AvailabilityRoutine[]>(
     () =>
@@ -156,7 +179,7 @@ export function useAvailability() {
       const { error: routineError } = await supabase
         .from("availability_routine")
         .upsert(
-          { user_id: user.id, service_day_id: serviceDayId, is_available: value },
+          withLinked(serviceDayId).map((id) => ({ user_id: user.id, service_day_id: id, is_available: value })),
           { onConflict: "user_id,service_day_id" }
         )
       if (routineError) throw routineError
@@ -181,16 +204,20 @@ export function useAvailability() {
       }
     },
     onMutate: async ({ serviceDayId, value }) => {
-      setSaving((prev) => ({ ...prev, [serviceDayId]: true }))
+      const ids = withLinked(serviceDayId)
+      savingKeys(ids, true)
 
       const targetService = serviceDays.find((sd) => sd.id === serviceDayId)
 
       queryClient.setQueryData(routineKey, (old?: RoutineData) => {
         if (!old) return old
-        const filtered = old.availability.filter((a) => a.service_day_id !== serviceDayId)
+        const filtered = old.availability.filter((a) => !ids.includes(a.service_day_id))
         return {
           ...old,
-          availability: [...filtered, { user_id: "temp", service_day_id: serviceDayId, is_available: value }],
+          availability: [
+            ...filtered,
+            ...ids.map((id) => ({ user_id: "temp", service_day_id: id, is_available: value })),
+          ],
         }
       })
 
@@ -210,7 +237,7 @@ export function useAvailability() {
       queryClient.invalidateQueries({ queryKey: routineKey })
       queryClient.invalidateQueries({ queryKey: historyKey })
       queryClient.invalidateQueries({ queryKey: ["availability-exceptions"] })
-      setSaving((prev) => ({ ...prev, [serviceDayId]: false }))
+      savingKeys(withLinked(serviceDayId), false)
     },
   })
 
@@ -219,34 +246,35 @@ export function useAvailability() {
       const user = await getSessionUser(supabase)
       if (!user) return
 
-      const optimisticException: AvailabilityException = {
+      const exceptions = withLinked(item.service.id).map((id) => ({
         user_id: user.id,
         specific_date: item.dateStr,
-        service_day_id: item.service.id,
+        service_day_id: id,
         is_available: newValue,
-      }
+      }))
 
-      const { error } = await supabase.from("availability_exceptions").upsert(optimisticException, {
+      const { error } = await supabase.from("availability_exceptions").upsert(exceptions, {
         onConflict: "user_id,specific_date,service_day_id",
       })
 
       if (error) throw error
     },
     onMutate: async ({ item, newValue }) => {
-      setSaving((prev) => ({ ...prev, [item.key]: true }))
+      const ids = withLinked(item.service.id)
+      savingKeys(ids.map((id) => `${item.dateStr}-${id}`), true)
 
       queryClient.setQueryData(monthKey, (old?: AvailabilityException[]) => {
         const filtered = (old || []).filter(
-          (e) => !(e.specific_date === item.dateStr && e.service_day_id === item.service.id)
+          (e) => !(e.specific_date === item.dateStr && !!e.service_day_id && ids.includes(e.service_day_id))
         )
         return [
           ...filtered,
-          {
+          ...ids.map((id) => ({
             user_id: "temp",
             specific_date: item.dateStr,
-            service_day_id: item.service.id,
+            service_day_id: id,
             is_available: newValue,
-          },
+          })),
         ]
       })
     },
@@ -255,7 +283,7 @@ export function useAvailability() {
       queryClient.invalidateQueries({ queryKey: monthKey })
     },
     onSettled: (_data, _error, { item }) => {
-      setSaving((prev) => ({ ...prev, [item.key]: false }))
+      savingKeys(withLinked(item.service.id).map((id) => `${item.dateStr}-${id}`), false)
     },
   })
 
@@ -269,6 +297,7 @@ export function useAvailability() {
     expandedCalendar,
     loading,
     saving,
+    hasDoubleShift: linkedServiceIds.length > 1,
     isEditableMonth,
     dayOfMonth: getDate(new Date()),
     handlePrevMonth,
