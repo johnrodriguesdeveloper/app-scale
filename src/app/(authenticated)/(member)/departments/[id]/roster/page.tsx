@@ -8,15 +8,15 @@ import { MemberAvatar } from "@/components/MemberAvatar"
 import { List, MonthNav, pillClass, pillRowClass, pressableRowClass, RowContent } from "@/components/page"
 import { TeamSlots } from "@/components/team-slots"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { useDepartmentRosterGrid } from "@/features/roster/useDepartmentRosterGrid"
 import { normalizeSearch } from "@/lib/search"
 import { shortServiceName } from "@/lib/service-name"
 import { cn } from "@/lib/utils"
 import type { GridColumn } from "@/types/department-roster"
 
-// From here on the sheet gets a search field.
+// From here on the side panel gets a search field.
 const SEARCH_FROM = 9
 
 const columnKey = (column: GridColumn) => `${column.dateStr} ${column.service.id}`
@@ -154,67 +154,70 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
         </>
       )}
 
-      <Dialog open={showMemberSelect} onOpenChange={setShowMemberSelect}>
-        <DialogContent>
-          <div>
-            <DialogTitle>{selectedCell?.functionName}</DialogTitle>
-            <DialogDescription className="mt-1 first-letter:uppercase">
+      <Sheet open={showMemberSelect} onOpenChange={setShowMemberSelect}>
+        <SheetContent className="gap-0 overflow-hidden rounded-l-[28px] border-border data-[side=right]:w-[92vw] data-[side=right]:sm:max-w-md">
+          <div className="flex flex-col gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
+            <SheetTitle className="flex min-h-8 items-center pr-12 text-xl leading-tight font-bold">{selectedCell?.functionName}</SheetTitle>
+            <SheetDescription className="first-letter:uppercase">
               {selectedCell && format(selectedCell.date, "EEEE, d 'de' MMMM", { locale: ptBR })}. Quem pode, começando por
               quem serviu menos.
-            </DialogDescription>
+            </SheetDescription>
             {doubleShiftHours.length > 1 && (
-              <p className="mt-2 text-sm font-medium text-link">
+              <p className="text-sm font-medium text-link">
                 Vale para os cultos das {doubleShiftHours.join(" e das ")}. Só aparece quem pode nos dois.
               </p>
             )}
+            {available.length >= SEARCH_FROM && (
+              <Input
+                aria-label="Buscar por nome"
+                placeholder={`Buscar entre ${available.length} pessoas`}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            )}
           </div>
 
-          {available.length >= SEARCH_FROM && (
-            <Input
-              aria-label="Buscar por nome"
-              placeholder={`Buscar entre ${available.length} pessoas`}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          )}
-
-          {shownMembers.length === 0 ? (
-            <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
-              {available.length ? "Ninguém disponível com esse nome."
-                : isSelectedCellFilled
-                  ? "Ninguém mais disponível para esta função."
-                  : "Ninguém disponível para esta função."}
-            </p>
-          ) : (
-            <List>
-              {shownMembers.map((member) => (
-                <button
-                  key={member.id}
-                  onClick={() => handleAddMember(member.id)}
-                  disabled={saving}
-                  className={cn(pressableRowClass, "disabled:opacity-50")}
-                >
-                  <MemberAvatar avatarUrl={member.profiles?.avatar_url} name={member.name} />
-                  <RowContent
-                    title={member.name}
-                    detail={
-                      member.times
-                        ? `${member.times === 1 ? "1 culto" : `${member.times} cultos`} em ${monthName}`
-                        : `Ainda sem escala em ${monthName}`
-                    }
-                  />
-                </button>
-              ))}
-            </List>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            {shownMembers.length === 0 ? (
+              <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+                {available.length ? "Ninguém disponível com esse nome."
+                  : isSelectedCellFilled
+                    ? "Ninguém mais disponível para esta função."
+                    : "Ninguém disponível para esta função."}
+              </p>
+            ) : (
+              <List>
+                {shownMembers.map((member) => (
+                  <button
+                    key={member.id}
+                    onClick={() => handleAddMember(member.id)}
+                    disabled={saving}
+                    className={cn(pressableRowClass, "min-h-14 py-1.5 disabled:opacity-50")}
+                  >
+                    <MemberAvatar avatarUrl={member.profiles?.avatar_url} name={member.name} />
+                    <RowContent
+                      title={member.name}
+                      detail={
+                        member.times
+                          ? `${member.times === 1 ? "1 culto" : `${member.times} cultos`} em ${monthName}`
+                          : `Ainda sem escala em ${monthName}`
+                      }
+                    />
+                  </button>
+                ))}
+              </List>
+            )}
+          </div>
 
           {isSelectedCellFilled && (
-            <Button variant="destructive" size="lg" disabled={saving} onClick={() => handleRemoveDirectly()}>
-              Tirar da escala
-            </Button>
+            <div className="border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <Button variant="destructive" size="lg" className="w-full" disabled={saving} onClick={() => handleRemoveDirectly()}>
+                Tirar da escala
+              </Button>
+            </div>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </>
   )
 }
