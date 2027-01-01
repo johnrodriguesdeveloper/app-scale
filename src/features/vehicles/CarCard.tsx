@@ -82,7 +82,7 @@ export function CarCard({ answered }: { answered: boolean }) {
             onChange={(event) => setPlate(cleanPlate(event.target.value))}
           />
           <p className="mt-2 text-xs text-muted-foreground">
-            Só a coordenação e os líderes do Diaconato e a administração podem consultar.
+            Só a coordenação e os líderes do Diaconato e a administração podem consultar. Eles veem seu nome, a placa e o WhatsApp.
           </p>
           <div className="mt-3 flex gap-2">
             <Button type="submit" size="lg" className="flex-1" disabled={saving}>

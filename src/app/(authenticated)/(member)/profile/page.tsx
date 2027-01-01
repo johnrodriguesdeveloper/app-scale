@@ -154,7 +154,7 @@ export default function ProfilePage() {
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 Deixe em branco se não tiver carro. Só a coordenação e os líderes do Diaconato e a administração podem
-                consultar.
+                consultar. Eles veem seu nome, a placa e o WhatsApp.
               </p>
             </div>
 

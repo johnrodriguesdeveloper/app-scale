@@ -2,11 +2,17 @@
 
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
+import { Loader2, MessageCircle } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { QueryError } from "@/components/query-error"
 import { createClient } from "@/lib/supabase/client"
 import { cleanPlate } from "./plate"
+
+function whatsAppLink(phone: string, name: string, plate: string) {
+  const message = `Olá, ${name.split(" ")[0]}! Aqui é do Diaconato. Precisamos falar com você sobre o seu carro, placa ${plate}.`
+  return `https://wa.me/55${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`
+}
 
 export function PlateSearch() {
   const [term, setTerm] = useState("")
@@ -48,6 +54,15 @@ export function PlateSearch() {
             <div key={car.user_id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
               <p className="text-lg font-bold">{car.full_name}</p>
               <p className="font-mono tracking-widest text-muted-foreground">{car.plate}</p>
+              {car.phone ? (
+                <Button asChild size="lg" className="mt-3 w-full">
+                  <a href={whatsAppLink(car.phone, car.full_name, car.plate)} target="_blank" rel="noreferrer">
+                    <MessageCircle /> Chamar no WhatsApp
+                  </a>
+                </Button>
+              ) : (
+                <p className="mt-2 text-sm text-muted-foreground">Sem telefone cadastrado.</p>
+              )}
             </div>
           ))
         )}

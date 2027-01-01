@@ -763,7 +763,7 @@ export type Database = {
       }
       search_plates: {
         Args: { p_term: string }
-        Returns: { full_name: string; plate: string; user_id: string }[]
+        Returns: { full_name: string; phone: string | null; plate: string; user_id: string }[]
       }
     }
     Enums: {
