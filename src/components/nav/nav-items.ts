@@ -1,8 +1,9 @@
-import { Calendar, Home, Settings, Users } from "lucide-react"
+import { Calendar, CircleCheck, Home, User, Users } from "lucide-react"
 
 export const navItems = [
   { href: "/", label: "Início", icon: Home },
-  { href: "/my-scales", label: "Minha Agenda", icon: Calendar },
-  { href: "/departments", label: "Departamentos", icon: Users },
-  { href: "/settings", label: "Ajustes", icon: Settings },
+  { href: "/my-scales", label: "Agenda", icon: Calendar },
+  { href: "/availability", label: "Disponível", icon: CircleCheck },
+  { href: "/departments", label: "Equipes", icon: Users },
+  { href: "/profile", label: "Perfil", icon: User },
 ] as const

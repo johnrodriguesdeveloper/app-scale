@@ -13,7 +13,7 @@ export function IconInput({ icon: Icon, error, endAdornment, className, ...props
     <div>
       <div
         className={cn(
-          "flex items-center gap-3 rounded-md border bg-muted/30 px-4 py-1 transition-colors focus-within:border-primary",
+          "flex items-center gap-3 rounded-xl border bg-card dark:bg-muted px-4 py-1 transition-colors focus-within:border-primary",
           error ? "border-destructive/60" : "border-input"
         )}
       >

@@ -31,13 +31,13 @@ export default function SignupPage() {
   } = useSignup()
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 py-12">
-      <div className="w-full max-w-md rounded-lg border bg-card p-8 shadow-2xl shadow-primary/5">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-[28px] bg-card p-6 sm:p-8">
         <div className="mb-8 flex flex-col items-center">
-          <div className="mb-5 rounded-full bg-primary p-4 shadow-lg shadow-primary/30">
+          <div className="mb-5 rounded-3xl bg-primary p-4">
             <UserPlus className="size-8 text-primary-foreground" />
           </div>
-          <h1 className="mb-2 text-3xl font-extrabold tracking-tight">Criar Conta</h1>
+          <h1 className="mb-2 text-3xl font-bold tracking-tight">Criar Conta</h1>
           <p className="text-center text-sm font-medium text-muted-foreground">
             Preencha os dados abaixo para começar
           </p>
@@ -128,7 +128,7 @@ export default function SignupPage() {
             type="submit"
             size="lg"
             disabled={loading || !isFormValid()}
-            className="mt-2 shadow-lg shadow-primary/20"
+            className="mt-2"
           >
             {loading ? (
               <Loader2 className="size-5 animate-spin" />
@@ -143,7 +143,7 @@ export default function SignupPage() {
           <Button asChild variant="ghost" disabled={loading}>
             <Link href="/login">
               <ArrowLeft className="size-4" />
-              Já tem uma conta? <span className="text-primary">Entrar</span>
+              Já tem uma conta? <span className="text-link">Entrar</span>
             </Link>
           </Button>
         </form>

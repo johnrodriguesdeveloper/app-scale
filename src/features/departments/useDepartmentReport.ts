@@ -25,6 +25,8 @@ interface ReportMember {
 interface RosterEntry {
   member_id: string | null
   schedule_date: string
+  service_day_id: string | null
+  department_functions: { name: string } | null
 }
 
 interface AvailabilityExceptionEntry {
@@ -99,7 +101,7 @@ async function fetchReportData(
       months.map(({ date }) =>
         supabase
           .from("rosters")
-          .select("member_id, schedule_date")
+          .select("member_id, schedule_date, service_day_id, department_functions(name)")
           .in("department_id", subtreeIds)
           .gte("schedule_date", format(startOfMonth(date), "yyyy-MM-dd"))
           .lte("schedule_date", format(endOfMonth(date), "yyyy-MM-dd"))
@@ -171,7 +173,8 @@ export function useDepartmentReport(departmentId: string | undefined) {
     })
   }, [])
 
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null)
+  // 0 is the current month; higher numbers go back in time.
+  const [monthIndex, setMonthIndex] = useState(0)
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ["department-report", departmentId],
@@ -256,9 +259,11 @@ export function useDepartmentReport(departmentId: string | undefined) {
   return {
     loading,
     isLeader: data?.isLeader ?? false,
-    months,
-    selectedMonthKey,
-    setSelectedMonthKey,
+    month: months[monthIndex],
+    hasPrevMonth: monthIndex < months.length - 1,
+    hasNextMonth: monthIndex > 0,
+    prevMonth: () => setMonthIndex(monthIndex + 1),
+    nextMonth: () => setMonthIndex(monthIndex - 1),
     getRowsForMonth: (key: string) => rowsByMonth.get(key) ?? [],
     getServicesCountForMonth: (key: string) => servicesCountByMonth.get(key) ?? 0,
     getDailyAvailabilityForMember: (userId: string, monthKey: string): ExpandedCalendarItem[] => {
@@ -266,5 +271,8 @@ export function useDepartmentReport(departmentId: string | undefined) {
       if (!month) return []
       return buildMemberMonth(userId, month)
     },
+    /** What the member was scheduled for in the month. */
+    getScheduleForMember: (memberId: string, monthKey: string) =>
+      (data?.rosters ?? []).filter((r) => r.member_id === memberId && r.schedule_date.startsWith(monthKey)),
   }
 }

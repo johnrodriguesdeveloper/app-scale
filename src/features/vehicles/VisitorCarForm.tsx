@@ -52,7 +52,7 @@ export function VisitorCarForm({ car, onSaved, onCancel }: VisitorCarFormProps) 
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-sm"
+      className="flex flex-col gap-4 rounded-3xl bg-card p-4"
       onSubmit={(event) => {
         event.preventDefault()
         save()
@@ -106,7 +106,7 @@ export function VisitorCarForm({ car, onSaved, onCancel }: VisitorCarFormProps) 
         <Button type="submit" size="lg" className="flex-1" disabled={saving}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : car.id ? "Salvar alterações" : "Salvar carro"}
         </Button>
-        <Button type="button" size="lg" variant="outline" disabled={saving} onClick={onCancel}>
+        <Button type="button" size="lg" variant="secondary" disabled={saving} onClick={onCancel}>
           Cancelar
         </Button>
       </div>

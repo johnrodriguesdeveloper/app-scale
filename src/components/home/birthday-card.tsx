@@ -13,9 +13,9 @@ export function BirthdayCard({ people }: { people: BirthdayPerson[] }) {
   if (people.length === 0) return null
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-4 shadow-sm">
+    <div className="rounded-3xl bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
-        <Cake className="size-5 text-primary" />
+        <Cake className="size-5 text-link" />
         <p className="text-sm font-bold">Aniversariantes hoje</p>
       </div>
 

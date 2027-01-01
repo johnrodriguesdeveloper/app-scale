@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { cn } from "@/lib/utils"
 import type { PromptModalProps } from "@/types/ui"
 
 export function PromptModal({
@@ -18,13 +17,18 @@ export function PromptModal({
   loading = false,
   onConfirm,
   onCancel,
-  confirmButtonColor,
 }: PromptModalProps) {
   return (
     <Dialog open={visible} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-sm">
         <DialogTitle>{title}</DialogTitle>
-        <div>
+        <form
+          id="prompt-modal-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onConfirm()
+          }}
+        >
           <Label htmlFor="prompt-modal-input" className="mb-2">
             {label}
           </Label>
@@ -35,11 +39,12 @@ export function PromptModal({
             onChange={(e) => onChangeText(e.target.value)}
             autoFocus
           />
-        </div>
+        </form>
         <Button
-          disabled={loading}
-          onClick={onConfirm}
-          className={cn("w-full", confirmButtonColor)}
+          type="submit"
+          form="prompt-modal-form"
+          disabled={loading || !value.trim()}
+          className="w-full"
         >
           {loading ? <Loader2 className="size-4 animate-spin" /> : "Criar"}
         </Button>

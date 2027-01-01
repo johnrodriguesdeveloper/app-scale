@@ -43,14 +43,14 @@ export function JoinRequests({ departmentId, functions }: { departmentId: string
   if (!requests.length && !error) return null
 
   return (
-    <section className="mx-4 rounded-xl border border-warning/30 bg-warning/10 p-4">
+    <section className="mb-5 rounded-3xl bg-warning-soft p-4">
       <h2 className="text-lg font-semibold">Pedidos de entrada ({requests.length})</h2>
       {error && <p role="alert" className="mt-2 text-sm font-medium text-destructive">{error}</p>}
       {requests.map((request) => {
         const name = request.profiles?.full_name || "Sem nome"
         const wanted = functions.filter((func) => request.function_ids.includes(func.id))
         return (
-          <div key={request.user_id} className="mt-3 rounded-xl border border-border bg-card p-4">
+          <div key={request.user_id} className="mt-3 rounded-2xl bg-card p-4">
             <p className="font-bold">{name}</p>
             {request.email && <p className="text-sm break-all text-muted-foreground">{request.email}</p>}
             {wanted.length > 0 && (
@@ -68,7 +68,7 @@ export function JoinRequests({ departmentId, functions }: { departmentId: string
               </Button>
               <Button
                 size="lg"
-                variant="outline"
+                variant="secondary"
                 className="flex-1"
                 aria-label={`Recusar ${name}`}
                 disabled={saving !== null}

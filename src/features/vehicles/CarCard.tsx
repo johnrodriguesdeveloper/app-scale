@@ -59,9 +59,11 @@ export function CarCard({
   if (answered && step !== "done") return null
 
   return (
-    <section className="rounded-3xl border border-primary/30 bg-primary/10 p-5 shadow-sm">
+    <section className="rounded-3xl bg-card p-4">
       <div className="flex items-center gap-3">
-        <Car className="size-6 shrink-0 text-primary" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-link">
+          <Car className="size-5" />
+        </span>
         <h2 className="text-lg font-bold">
           {step === "done" ? "Obrigado!" : hasPlate && step === "plate" ? "Falta o seu WhatsApp" : "Você tem carro?"}
         </h2>
@@ -69,7 +71,7 @@ export function CarCard({
 
       {step === "done" && (
         <p role="status" className="mt-2 text-sm text-muted-foreground">
-          Resposta salva. Se trocar de carro, mude em Meu Perfil.
+          Resposta salva. Se trocar de carro, mude no seu Perfil.
         </p>
       )}
 
@@ -82,7 +84,7 @@ export function CarCard({
             <Button size="lg" className="flex-1" disabled={saving} onClick={() => setStep("plate")}>
               Sim
             </Button>
-            <Button size="lg" variant="outline" className="flex-1" disabled={saving} onClick={() => save([])}>
+            <Button size="lg" variant="secondary" className="flex-1" disabled={saving} onClick={() => save([])}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : "Não"}
             </Button>
           </div>
@@ -127,7 +129,7 @@ export function CarCard({
             <Button type="submit" size="lg" className="flex-1" disabled={saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : "Salvar"}
             </Button>
-            <Button type="button" size="lg" variant="outline" disabled={saving} onClick={() => setStep("ask")}>
+            <Button type="button" size="lg" variant="secondary" disabled={saving} onClick={() => setStep("ask")}>
               Voltar
             </Button>
           </div>

@@ -1,8 +1,7 @@
 "use client"
 
 import { use } from "react"
-import { useRouter } from "next/navigation"
-import { Loader2, Plus, Settings, Trash2, Users, X } from "lucide-react"
+import { Loader2, Plus, Trash2, Users } from "lucide-react"
 import { useDepartmentSettings } from "@/features/departments/useDepartmentSettings"
 import { ConfirmModal } from "@/components/on-demand-modals"
 import { Input } from "@/components/ui/input"
@@ -10,7 +9,6 @@ import { cn } from "@/lib/utils"
 
 export default function DepartmentSettingsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const router = useRouter()
 
   const {
     functions,
@@ -29,18 +27,8 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
 
   return (
     <div>
-      <div className="flex items-center justify-between border-b border-border bg-card px-4 py-4">
-        <div className="flex items-center gap-3">
-          <Settings className="size-6 text-primary" />
-          <h1 className="text-2xl font-bold">Configurações</h1>
-        </div>
-        <button onClick={() => router.back()} className="rounded-full bg-muted p-2">
-          <X className="size-5" />
-        </button>
-      </div>
-
-      <div className="p-4">
-        <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div>
+        <div className="mb-6 rounded-3xl bg-card p-4">
           <h2 className="mb-4 text-lg font-bold">Gerenciar Funções</h2>
 
           <div className="mb-6 flex items-center gap-3">
@@ -85,9 +73,9 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
           )}
         </div>
 
-        <div className="mb-10 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="mb-10 rounded-3xl bg-card p-4">
           <div className="mb-4 flex items-center gap-2">
-            <Users className="size-5 text-primary" />
+            <Users className="size-5 text-link" />
             <h2 className="text-lg font-bold">Atribuir Funções</h2>
           </div>
           <p className="mb-6 text-sm text-muted-foreground">
@@ -102,7 +90,7 @@ export default function DepartmentSettingsPage({ params }: { params: Promise<{ i
               >
                 <div className="mb-3 flex items-center gap-3">
                   <div className="flex size-10 items-center justify-center rounded-full bg-primary/10">
-                    <span className="text-lg font-bold text-primary">
+                    <span className="text-lg font-bold text-link">
                       {member.profiles.full_name.charAt(0)}
                     </span>
                   </div>

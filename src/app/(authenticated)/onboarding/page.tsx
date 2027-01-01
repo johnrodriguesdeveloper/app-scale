@@ -42,7 +42,7 @@ export default function OnboardingPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
+        <Loader2 className="size-8 animate-spin text-link" />
       </div>
     )
   }
@@ -50,7 +50,7 @@ export default function OnboardingPage() {
   if (pendingDepartment !== null) {
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center p-6 pt-24 text-center">
-        <div className="mb-6 flex size-16 items-center justify-center rounded-full bg-warning/10">
+        <div className="mb-6 flex size-16 items-center justify-center rounded-full bg-warning-soft">
           <Clock className="size-8 text-warning" />
         </div>
         <h1 className="mb-2 text-3xl font-bold">Aguardando aprovação</h1>
@@ -129,10 +129,10 @@ export default function OnboardingPage() {
               key={dept.id}
               onClick={() => handleSelectDepartment(dept)}
               className={cn(
-                "flex items-center justify-between rounded-xl border-2 p-4 text-left transition-colors",
+                "flex items-center justify-between rounded-2xl border-2 p-4 text-left transition-colors",
                 selectedDepartment?.id === dept.id
                   ? "border-primary bg-primary/10"
-                  : "border-border bg-card"
+                  : "border-transparent bg-card"
               )}
             >
               <div className="flex-1">
@@ -157,15 +157,15 @@ export default function OnboardingPage() {
               key={sub.id}
               onClick={() => setSelectedSubDepartment(sub)}
               className={cn(
-                "flex items-center justify-between rounded-xl border-2 p-4 text-left transition-colors",
+                "flex items-center justify-between rounded-2xl border-2 p-4 text-left transition-colors",
                 selectedSubDepartment?.id === sub.id
                   ? "border-primary bg-primary/10"
-                  : "border-border bg-card"
+                  : "border-transparent bg-card"
               )}
             >
               <span className="text-lg font-bold">{sub.name}</span>
               {selectedSubDepartment?.id === sub.id && (
-                <CheckCircle className="size-6 text-primary" />
+                <CheckCircle className="size-6 text-link" />
               )}
             </button>
           ))}
@@ -189,13 +189,13 @@ export default function OnboardingPage() {
                   key={func.id}
                   onClick={() => toggleFunction(func.id)}
                   className={cn(
-                    "flex items-center rounded-xl border-2 p-4 text-left transition-colors",
-                    isSelected ? "border-primary bg-primary/10" : "border-border bg-card"
+                    "flex items-center rounded-2xl border-2 p-4 text-left transition-colors",
+                    isSelected ? "border-primary bg-primary/10" : "border-transparent bg-card"
                   )}
                 >
                   <span className="mr-3">
                     {isSelected ? (
-                      <CheckSquare className="size-6 text-primary" />
+                      <CheckSquare className="size-6 text-link" />
                     ) : (
                       <Square className="size-6 text-muted-foreground" />
                     )}
@@ -226,7 +226,7 @@ export default function OnboardingPage() {
             size="lg"
             disabled={saving}
             onClick={handleFinish}
-            className="flex-1 bg-success shadow-lg hover:bg-success/90"
+            className="flex-1"
           >
             {saving ? (
               <Loader2 className="size-5 animate-spin" />
@@ -238,7 +238,7 @@ export default function OnboardingPage() {
             )}
           </Button>
         ) : (
-          <Button size="lg" onClick={goNextStep} className="flex-1 shadow-lg">
+          <Button size="lg" onClick={goNextStep} className="flex-1">
             Próximo
             <ChevronRight className="size-5" />
           </Button>

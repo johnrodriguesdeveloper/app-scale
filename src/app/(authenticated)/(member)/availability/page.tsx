@@ -1,17 +1,20 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, Info, Loader2, Lock } from "lucide-react"
-import { format } from "date-fns"
+import { useState } from "react"
+import { Info } from "lucide-react"
+import { format, parseISO, subMonths } from "date-fns"
 import { ptBR } from "date-fns/locale"
+import { Loading } from "@/components/loading"
+import { AvailabilityLegend, availabilityDays, MonthCalendar } from "@/components/month-calendar"
+import { List, MonthNav, Page, rowClass, RowContent, SectionTitle, Tag } from "@/components/page"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
-import { cn } from "@/lib/utils"
 import { EveningChoice } from "@/features/availability/EveningChoice"
 import { fullDayNames, useAvailability } from "@/features/availability/useAvailability"
+import { AVAILABILITY_DEADLINE_DAY } from "@/utils/getTargetMonthDate"
 
 export default function AvailabilityPage() {
-  const router = useRouter()
-
   const {
     currentMonth,
     serviceDays,
@@ -23,205 +26,150 @@ export default function AvailabilityPage() {
     hasDoubleShift,
     hasEveningChoice,
     isEditableMonth,
-    dayOfMonth,
     handlePrevMonth,
     handleNextMonth,
     handleToggleException,
+    handleDayException,
     handleToggleRoutine,
     handleEveningRoutine,
     handleEveningException,
   } = useAvailability()
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [dayOpen, setDayOpen] = useState(false)
 
-  const isEvening = (serviceId: string) => hasEveningChoice && eveningServices.some((s) => s.id === serviceId)
+  if (loading) return <Page title="Minha disponibilidade"><Loading /></Page>
+
+  // Both services of a double shift share one entry, in the place of whichever comes first.
+  const isEvening = (serviceId: string) => hasDoubleShift && eveningServices.some((s) => s.id === serviceId)
   const eveningHours = eveningServices.map((s) => s.hour)
-  // The evening services share one entry, in the place of whichever comes first.
-  const firstEveningId = serviceDays.find((day) => isEvening(day.id))?.id
+  const eveningLabel = `Cultos das ${eveningHours.join(" e das ")}`
+  const withoutRepeatedEvening = <T,>(items: T[], getServiceId: (item: T) => string) => {
+    const first = items.find((item) => isEvening(getServiceId(item)))
+    return items.filter((item) => item === first || !isEvening(getServiceId(item)))
+  }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
-      </div>
-    )
+  const unavailable = expandedCalendar.filter((item) => !item.isAvailable).length
+  const dayItems = expandedCalendar.filter((item) => item.dateStr === selectedDay)
+  const isDayOff = dayItems.every((item) => !item.isAvailable)
+  const isSavingDay = dayItems.some((item) => saving[item.key])
+
+  const selectDay = (dateStr: string) => {
+    const items = expandedCalendar.filter((item) => item.dateStr === dateStr)
+    if (isEditableMonth && items.length === 1) {
+      if (!saving[items[0].key]) handleToggleException(items[0], !items[0].isAvailable)
+      return
+    }
+    setSelectedDay(dateStr)
+    setDayOpen(true)
   }
 
   return (
-    <div>
-      <div className="flex items-center border-b border-border bg-card px-4 py-6">
-        <button onClick={() => router.back()} className="mr-4">
-          <ArrowLeft className="size-6 text-primary" />
-        </button>
-        <h1 className="text-xl font-bold">Minha Disponibilidade</h1>
+    <Page
+      title="Minha disponibilidade"
+      subtitle={
+        isEditableMonth
+          ? "Toque nos dias em que não pode servir. Salva sozinho."
+          : "Mês encerrado. Toque em um dia para ver o que você marcou."
+      }
+    >
+      <MonthNav month={currentMonth} onPrev={handlePrevMonth} onNext={handleNextMonth} />
+      <div className="mt-3 rounded-3xl bg-card p-4">
+        <MonthCalendar month={currentMonth} days={availabilityDays(expandedCalendar)} onSelect={selectDay} />
+        <AvailabilityLegend />
       </div>
+      <p aria-live="polite" className="mt-3 text-sm text-muted-foreground">
+        {expandedCalendar.length === 0
+          ? "Nenhum culto neste mês."
+          : unavailable
+            ? `Você ${isEditableMonth ? "não pode" : "não podia"} em ${unavailable} de ${expandedCalendar.length} cultos.`
+            : `Você ${isEditableMonth ? "pode" : "podia"} em todos os ${expandedCalendar.length} cultos.`}
+        {isEditableMonth &&
+          ` Dá para mudar até ${AVAILABILITY_DEADLINE_DAY} de ${format(subMonths(currentMonth, 1), "MMMM", { locale: ptBR })}.`}
+      </p>
 
-      <div className="mx-auto max-w-2xl p-4">
-        {dayOfMonth > 20 && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3">
-            <Info className="mt-0.5 size-[18px] shrink-0 text-primary" />
-            <div className="flex-1">
-              <p className="mb-1 text-xs font-bold text-primary">Período de escala fechado</p>
-              <p className="text-xs text-primary">
-                Como hoje é dia {dayOfMonth} (passou do dia 20), a escala do próximo mês já está
-                sendo fechada. Você está definindo a disponibilidade para o mês subsequente.
-              </p>
-            </div>
-          </div>
-        )}
+      {hasDoubleShift && isEditableMonth && (
+        <div className="mt-4 flex items-start gap-3 rounded-2xl bg-primary/15 p-4 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-link" />
+          <p>
+            {hasEveningChoice
+              ? `O louvor precisa de você nos cultos das ${eveningHours.join(" e das ")} de domingo. Se puder só em um, você fica fora da escala do louvor e continua disponível para as outras equipes.`
+              : `Quem toca no domingo à noite toca nos cultos das ${eveningHours.join(" e das ")}. Por isso a resposta é uma só.`}
+          </p>
+        </div>
+      )}
 
-        {isEditableMonth ? (
-          <div className="mb-6 flex items-center justify-center gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3">
-            <AlertCircle className="size-4 text-warning" />
-            <p className="text-xs font-medium text-warning">
-              Ajustes abaixo sobrepõem a rotina padrão.
-            </p>
-          </div>
-        ) : (
-          <div className="mb-6 flex items-center justify-center gap-2 rounded-xl border border-border bg-muted p-3">
-            <Lock className="size-4 text-muted-foreground" />
-            <p className="text-xs font-medium text-muted-foreground">
-              Você está vendo um mês passado — somente leitura.
-            </p>
-          </div>
-        )}
-
-        {hasDoubleShift && isEditableMonth && (
-          <div className="mb-6 flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3">
-            <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-            <p className="text-xs font-medium text-primary">
-              {hasEveningChoice
-                ? "O louvor precisa de você nos cultos das 17h e das 19h de domingo. Se puder só em um, você fica fora da escala do louvor e continua disponível para os outros departamentos."
-                : "Quem toca no domingo à noite toca nos cultos das 17h e das 19h. Ao mudar um, o outro muda junto."}
-            </p>
-          </div>
-        )}
-
-        <h2 className="mb-3 text-lg font-bold">Rotina Semanal (Padrão)</h2>
-        <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          {serviceDays.map((day, index) => {
-            const isRoutineOn = (id: string) =>
-              availability.find((r) => r.service_day_id === id)?.is_available !== false
-
-            if (isEvening(day.id)) {
-              if (day.id !== firstEveningId) return null
+      {isEditableMonth && serviceDays.length > 0 && (
+        <>
+          <SectionTitle>Toda semana</SectionTitle>
+          <p className="-mt-2 mb-3 text-sm text-muted-foreground">
+            Vale para todos os meses abertos. Mudar aqui apaga o que você marcou, dia a dia, nesse dia da semana.
+          </p>
+          <List>
+            {withoutRepeatedEvening(serviceDays, (day) => day.id).map((day) => {
+              const isOn = (id: string) => availability.find((r) => r.service_day_id === id)?.is_available !== false
+              const evening = isEvening(day.id)
+              const title = evening ? eveningLabel : day.name
+              const weekday = fullDayNames[day.day_of_week]
+              if (evening && hasEveningChoice) {
+                return (
+                  <div key={day.id} className="px-4 py-3">
+                    <div className="mb-3"><RowContent title={title} detail={weekday} /></div>
+                    <EveningChoice
+                      label="Domingo à noite, toda semana"
+                      hours={eveningHours}
+                      value={eveningServices.map((s) => isOn(s.id))}
+                      disabled={!!saving[day.id]}
+                      partialNotice="Você não entra na escala do louvor nos domingos à noite."
+                      onChange={handleEveningRoutine}
+                    />
+                  </div>
+                )
+              }
               return (
-                <div key={day.id} className="border-b border-border p-4">
-                  <p className="text-base font-bold">{fullDayNames[day.day_of_week]}</p>
-                  <p className="mb-3 text-sm text-muted-foreground">Cultos da noite</p>
-                  <EveningChoice
-                    label="Rotina de domingo à noite"
-                    hours={eveningHours}
-                    value={eveningServices.map((s) => isRoutineOn(s.id))}
-                    disabled={!isEditableMonth || !!saving[day.id]}
-                    partialNotice="Você não entra na escala do louvor nos domingos à noite."
-                    onChange={handleEveningRoutine}
+                <div key={day.id} className={rowClass}>
+                  <RowContent title={title} detail={weekday} />
+                  <Switch
+                    aria-label={`${title}, toda semana`}
+                    checked={evening ? eveningServices.every((s) => isOn(s.id)) : isOn(day.id)}
+                    disabled={saving[day.id]}
+                    onCheckedChange={(value) => handleToggleRoutine(day.id, value)}
                   />
                 </div>
               )
-            }
+            })}
+          </List>
+        </>
+      )}
 
-            const isOn = isRoutineOn(day.id)
-            return (
-              <div
-                key={day.id}
-                className={cn(
-                  "flex items-center justify-between p-4",
-                  index < serviceDays.length - 1 && "border-b border-border"
-                )}
-              >
-                <div>
-                  <p className="text-base font-bold">{fullDayNames[day.day_of_week]}</p>
-                  <p className="text-sm text-muted-foreground">{day.name}</p>
-                </div>
-                <Switch
-                  checked={isOn}
-                  disabled={!isEditableMonth || saving[day.id]}
-                  onCheckedChange={(val) => handleToggleRoutine(day.id, val)}
-                />
-              </div>
-            )
-          })}
-        </div>
-
-        <div className="mb-4 mt-2 flex items-center justify-between">
-          <button onClick={handlePrevMonth} className="rounded-full bg-muted p-2">
-            <ChevronLeft className="size-5" />
-          </button>
-          <p className="text-lg font-bold capitalize">
-            {format(currentMonth, "MMMM yyyy", { locale: ptBR })}
-          </p>
-          <button onClick={handleNextMonth} className="rounded-full bg-muted p-2">
-            <ChevronRight className="size-5" />
-          </button>
-        </div>
-
-        <div className="pb-10">
-          {expandedCalendar.map((item) => {
-            const evening = isEvening(item.service.id)
-            if (evening && item.service.id !== firstEveningId) return null
-            const answers = evening
-              ? eveningServices.map(
-                  (s) => !!expandedCalendar.find((i) => i.dateStr === item.dateStr && i.service.id === s.id)?.isAvailable
+      <Dialog open={dayOpen} onOpenChange={setDayOpen}>
+        <DialogContent>
+          <div>
+            <DialogTitle className="first-letter:uppercase">
+              {selectedDay && format(parseISO(selectedDay), "EEEE, d 'de' MMMM", { locale: ptBR })}
+            </DialogTitle>
+            <DialogDescription className="mt-1">
+              {isEditableMonth ? "Em quais cultos você pode servir?" : "O que você marcou"}
+            </DialogDescription>
+          </div>
+          <List>
+            {(isEditableMonth ? withoutRepeatedEvening(dayItems, (item) => item.service.id) : dayItems).map((item) => {
+              const evening = isEvening(item.service.id)
+              const title = evening && isEditableMonth ? eveningLabel : item.service.name
+              const answers = evening
+                ? eveningServices.map((s) => !!dayItems.find((other) => other.service.id === s.id)?.isAvailable)
+                : [item.isAvailable]
+              if (!isEditableMonth) {
+                return (
+                  <div key={item.key} className={rowClass}>
+                    <RowContent title={title} />
+                    <Tag tone={item.isAvailable ? "success" : "destructive"}>{item.isAvailable ? "Podia" : "Não podia"}</Tag>
+                  </div>
                 )
-              : [item.isAvailable]
-            const isAvailable = answers.some(Boolean)
-            const status = !isAvailable
-              ? "Indisponível"
-              : answers.every(Boolean)
-                ? "Disponível"
-                : `Só às ${eveningHours[answers.indexOf(true)]}`
-
-            return (
-              <div
-                key={item.key}
-                className={cn(
-                  "mb-3 rounded-xl border bg-card p-3 shadow-sm",
-                  isAvailable ? "border-border" : "border-destructive/30 bg-destructive/10"
-                )}
-              >
-                <div className="flex items-center">
-                  <div
-                    className={cn(
-                      "mr-4 flex size-14 flex-col items-center justify-center rounded-lg",
-                      isAvailable ? "bg-muted" : "bg-destructive/10"
-                    )}
-                  >
-                    <p
-                      className={cn(
-                        "text-xs font-bold uppercase",
-                        isAvailable ? "text-muted-foreground" : "text-destructive"
-                      )}
-                    >
-                      {format(item.date, "EEE", { locale: ptBR })}
-                    </p>
-                    <p className={cn("text-xl font-bold", !isAvailable && "text-destructive")}>
-                      {format(item.date, "dd")}
-                    </p>
-                  </div>
-
-                  <div className="mr-2 flex-1">
-                    <p className="text-base font-semibold">{evening ? "Cultos da noite" : item.service.name}</p>
-                    <p
-                      className={cn(
-                        "text-xs font-medium",
-                        isAvailable ? "text-success" : "text-destructive"
-                      )}
-                    >
-                      {status}
-                    </p>
-                  </div>
-
-                  {evening ? null : saving[item.key] ? (
-                    <Loader2 className="size-4 animate-spin text-primary" />
-                  ) : isEditableMonth ? (
-                    <Switch
-                      checked={item.isAvailable}
-                      onCheckedChange={(val) => handleToggleException(item, val)}
-                    />
-                  ) : null}
-                </div>
-
-                {evening && isEditableMonth && (
-                  <div className="mt-3">
+              }
+              if (evening && hasEveningChoice) {
+                return (
+                  <div key={item.key} className="px-4 py-3">
+                    <p className="mb-3 text-base font-semibold">{title}</p>
                     <EveningChoice
                       label={`Domingo à noite, dia ${format(item.date, "dd/MM")}`}
                       hours={eveningHours}
@@ -231,16 +179,28 @@ export default function AvailabilityPage() {
                       onChange={(values) => handleEveningException(item.dateStr, values)}
                     />
                   </div>
-                )}
-              </div>
-            )
-          })}
-
-          {expandedCalendar.length === 0 && (
-            <p className="mt-4 text-center text-muted-foreground">Nenhum evento neste mês.</p>
+                )
+              }
+              return (
+                <div key={item.key} className={rowClass}>
+                  <RowContent title={title} />
+                  <Switch
+                    aria-label={title ?? undefined}
+                    checked={answers.every(Boolean)}
+                    disabled={saving[item.key]}
+                    onCheckedChange={(value) => handleToggleException(item, value)}
+                  />
+                </div>
+              )
+            })}
+          </List>
+          {isEditableMonth && selectedDay && (
+            <Button variant="secondary" size="lg" disabled={isSavingDay} onClick={() => handleDayException(selectedDay, isDayOff)}>
+              {isDayOff ? "Posso o dia todo" : "Não posso o dia todo"}
+            </Button>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogContent>
+      </Dialog>
+    </Page>
   )
 }

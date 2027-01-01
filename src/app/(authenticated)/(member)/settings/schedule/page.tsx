@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { ArrowLeft, CalendarDays, Edit2, Loader2, Plus, Trash2 } from "lucide-react"
+import { CalendarDays, Edit2, Loader2, Plus, Trash2 } from "lucide-react"
+import { Page } from "@/components/page"
 import { useSchedule } from "@/features/settings/useSchedule"
 import { ConfirmModal, ScheduleFormModal } from "@/components/on-demand-modals"
 import type { ServiceDay } from "@/types/schedule"
@@ -10,7 +10,6 @@ import type { ServiceDay } from "@/types/schedule"
 const weekDaysLabel = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 
 export default function SchedulePage() {
-  const router = useRouter()
   const { serviceDays, loading, saveServiceDay, deleteServiceDay } = useSchedule()
 
   const [showFormModal, setShowFormModal] = useState(false)
@@ -57,29 +56,22 @@ export default function SchedulePage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
+        <Loader2 className="size-8 animate-spin text-link" />
       </div>
     )
   }
 
   return (
-    <div className="relative min-h-screen">
-      <div className="flex items-center border-b border-border bg-card px-4 py-6">
-        <button onClick={() => router.back()} className="mr-4 rounded-lg bg-muted p-2">
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="text-xl font-bold">Agenda da Igreja</h1>
-      </div>
-
-      <div className="p-4">
+    <Page title="Agenda da Igreja" back="/profile">
+      <div>
         {serviceDays.length > 0 ? (
           <div className="flex flex-col gap-3">
             {serviceDays.map((item) => (
-              <div key={item.id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+              <div key={item.id} className="rounded-3xl bg-card p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="mb-2 flex items-center">
-                      <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
+                      <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-link">
                         {weekDaysLabel[item.day_of_week] || "Inválido"}
                       </span>
                     </div>
@@ -90,7 +82,7 @@ export default function SchedulePage() {
                       onClick={() => handleOpenEdit(item)}
                       className="rounded-lg bg-primary/10 p-2"
                     >
-                      <Edit2 className="size-4 text-primary" />
+                      <Edit2 className="size-4 text-link" />
                     </button>
                     <button
                       onClick={() => confirmDelete(item)}
@@ -116,7 +108,7 @@ export default function SchedulePage() {
 
       <button
         onClick={handleOpenAdd}
-        className="fixed bottom-6 right-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
+        className="fixed right-5 bottom-28 z-30 flex md:bottom-6 size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
       >
         <Plus className="size-6" />
       </button>
@@ -137,6 +129,6 @@ export default function SchedulePage() {
         onConfirm={executeDelete}
         onCancel={() => setConfirmModalVisible(false)}
       />
-    </div>
+    </Page>
   )
 }

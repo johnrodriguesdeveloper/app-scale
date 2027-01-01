@@ -1,53 +1,69 @@
 "use client"
 
-import { useState } from "react"
 import { queryOptions, useQuery } from "@tanstack/react-query"
-import { format, startOfDay } from "date-fns"
+import { format, startOfMonth } from "date-fns"
 import { fetchContacts } from "@/lib/contacts"
+import { shortServiceName } from "@/lib/service-name"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
-import type { Scale, TeamMember } from "@/types/my-scales"
+import { groupScales, SCALE_COLUMNS } from "./groupScales"
+import type { ScaleGroup, TeamMember } from "@/types/my-scales"
 
-async function fetchMyScales(supabase: ReturnType<typeof createClient>): Promise<Scale[]> {
+async function fetchMyScales(supabase: ReturnType<typeof createClient>): Promise<ScaleGroup[]> {
   const user = await getSessionUser(supabase)
   if (!user) return []
 
-  const today = format(startOfDay(new Date()), "yyyy-MM-dd")
-
-  const { data: scaleData } = await supabase
+  const { data } = await supabase
     .from("rosters")
-    .select(
-      "id, schedule_date, department_id, service_day_id, department_functions(name), departments(name), service_days(name), department_members!inner(user_id)"
-    )
+    .select(SCALE_COLUMNS)
     .eq("department_members.user_id", user.id)
-    .gte("schedule_date", today)
+    // The whole current month, so the calendar also shows the days already served.
+    .gte("schedule_date", format(startOfMonth(new Date()), "yyyy-MM-dd"))
     .order("schedule_date", { ascending: true })
 
-  return (scaleData as unknown as Scale[]) || []
+  return groupScales(data ?? [])
 }
 
 async function fetchScaleTeam(
   supabase: ReturnType<typeof createClient>,
-  scale: Scale
+  scale: ScaleGroup
 ): Promise<TeamMember[]> {
   const { data } = await supabase
     .from("rosters")
-    .select("id, department_functions(name), department_members(user_id, profiles(full_name))")
+    .select("id, department_functions(name), service_days(name), department_members(user_id, profiles(full_name))")
     .eq("department_id", scale.department_id)
     .eq("schedule_date", scale.schedule_date)
-    .eq("service_day_id", scale.service_day_id ?? "")
+    .in("service_day_id", scale.serviceDayIds)
 
   if (!data) return []
 
-  const contacts = await fetchContacts(data.flatMap((item) => item.department_members?.user_id ?? []))
-  const team: TeamMember[] = data.map((item) => ({
-    id: item.id,
-    function_name: item.department_functions?.name || "Sem função",
-    member_name: item.department_members?.profiles?.full_name || "Usuário",
-    member_phone: contacts.get(item.department_members?.user_id ?? "")?.phone || null,
-  }))
+  const contacts = await fetchContacts([...new Set(data.flatMap((item) => item.department_members?.user_id ?? []))])
+  const team = new Map<string, TeamMember & { hours: string[] }>()
+  for (const item of data) {
+    const userId = item.department_members?.user_id ?? ""
+    const role = item.department_functions?.name || "Sem função"
+    const hour = shortServiceName(item.service_days?.name)
+    const key = `${userId} ${role}`
+    const same = team.get(key)
+    if (same) same.hours.push(hour)
+    else
+      team.set(key, {
+        id: item.id,
+        function_name: role,
+        member_name: item.department_members?.profiles?.full_name || "Usuário",
+        member_phone: contacts.get(userId)?.phone || null,
+        is_me: userId === scale.department_members.user_id,
+        hours: [hour],
+      })
+  }
 
-  team.sort((a, b) => a.function_name.localeCompare(b.function_name))
-  return team
+  return [...team.values()]
+    .map(({ hours, ...member }) =>
+      // Older double shifts may have different people at each service.
+      hours.length < scale.serviceDayIds.length
+        ? { ...member, function_name: `${member.function_name} (${hours.join(" e ")})` }
+        : member
+    )
+    .sort((a, b) => a.function_name.localeCompare(b.function_name))
 }
 
 export const myScalesQuery = queryOptions({
@@ -55,46 +71,10 @@ export const myScalesQuery = queryOptions({
   queryFn: () => fetchMyScales(createClient()),
 })
 
-export function useMyScales() {
-  const supabase = createClient()
-
-  const [modalVisible, setModalVisible] = useState(false)
-  const [selectedScale, setSelectedScale] = useState<Scale | null>(null)
-
-  const { data: scales = [], isLoading: loading } = useQuery(myScalesQuery)
-
-  const { data: teamMembers = [], isFetching: loadingTeam } = useQuery({
-    queryKey: [
-      "scale-team",
-      selectedScale?.department_id,
-      selectedScale?.schedule_date,
-      selectedScale?.service_day_id,
-    ],
-    queryFn: () => fetchScaleTeam(supabase, selectedScale!),
-    enabled: modalVisible && !!selectedScale,
+export function useScaleTeam(scale: ScaleGroup | null) {
+  return useQuery({
+    queryKey: ["scale-team", scale?.department_id, scale?.schedule_date, scale?.serviceDayIds.join()],
+    queryFn: () => fetchScaleTeam(createClient(), scale!),
+    enabled: !!scale,
   })
-
-  const handleOpenScaleDetails = (scale: Scale) => {
-    setSelectedScale(scale)
-    setModalVisible(true)
-  }
-
-  const handleOpenWhatsApp = (phone: string | null, name: string) => {
-    if (!phone) return
-    const cleanNumber = phone.replace(/\D/g, "")
-    const message = `Olá ${name}, vi que estamos escalados juntos!`
-    window.open(`https://wa.me/55${cleanNumber}?text=${encodeURIComponent(message)}`, "_blank")
-  }
-
-  return {
-    scales,
-    loading,
-    modalVisible,
-    setModalVisible,
-    selectedScale,
-    teamMembers,
-    loadingTeam,
-    handleOpenScaleDetails,
-    handleOpenWhatsApp,
-  }
 }

@@ -47,7 +47,7 @@ export function PlateFields({ id, plates, onChange, required, autoFocus }: Plate
         />
       ))}
       {plates.length < MAX_PLATES && plates.every(Boolean) && (
-        <Button type="button" variant="ghost" className="self-start text-primary" onClick={() => onChange([...plates, ""])}>
+        <Button type="button" variant="ghost" className="self-start text-link" onClick={() => onChange([...plates, ""])}>
           <Plus /> Adicionar outro carro
         </Button>
       )}

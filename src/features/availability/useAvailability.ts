@@ -6,7 +6,6 @@ import {
   addMonths,
   endOfMonth,
   format,
-  getDate,
   getDay,
   isBefore,
   parse,
@@ -309,11 +308,18 @@ export function useAvailability() {
     hasDoubleShift: eveningServices.length > 1,
     hasEveningChoice: eveningServices.length > 1 && !!routineData?.servesElsewhere,
     isEditableMonth,
-    dayOfMonth: getDate(new Date()),
     handlePrevMonth,
     handleNextMonth,
     handleToggleException: (item: ExpandedCalendarItem, newValue: boolean) =>
       toggleExceptionMutation.mutate({ dateStr: item.dateStr, answers: withLinked(item.service.id, newValue) }),
+    /** Answers every service of one day at once. */
+    handleDayException: (dateStr: string, value: boolean) =>
+      toggleExceptionMutation.mutate({
+        dateStr,
+        answers: expandedCalendar
+          .filter((item) => item.dateStr === dateStr)
+          .map((item) => ({ serviceDayId: item.service.id, value })),
+      }),
     handleToggleRoutine: (serviceDayId: string, value: boolean) =>
       toggleRoutineMutation.mutate(withLinked(serviceDayId, value)),
     handleEveningRoutine: (values: boolean[]) =>

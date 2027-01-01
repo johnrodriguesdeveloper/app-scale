@@ -45,31 +45,29 @@ export function PlateSearch() {
 
   if (editing) {
     return (
-      <div className="p-4">
-        <VisitorCarForm
-          car={editing}
-          onCancel={() => setEditing(null)}
-          onSaved={(plate) => {
-            // Show the car that was just saved.
-            setTerm(plate)
-            setEditing(null)
-            // The search may already be on this plate, with the result from before saving.
-            void queryClient.invalidateQueries({ queryKey: ["plates"] })
-          }}
-        />
-      </div>
+      <VisitorCarForm
+        car={editing}
+        onCancel={() => setEditing(null)}
+        onSaved={(plate) => {
+          // Show the car that was just saved.
+          setTerm(plate)
+          setEditing(null)
+          // The search may already be on this plate, with the result from before saving.
+          void queryClient.invalidateQueries({ queryKey: ["plates"] })
+        }}
+      />
     )
   }
 
   return (
-    <div className="p-4">
+    <div>
       <Input
         autoFocus
         aria-label="Placa do carro"
         autoComplete="off"
         autoCapitalize="characters"
         placeholder="ABC1D23"
-        className="h-14 text-center text-xl font-bold tracking-widest"
+        className="h-15 text-center text-2xl font-bold tracking-widest"
         value={term}
         onChange={(event) => setTerm(cleanPlate(event.target.value))}
       />
@@ -79,12 +77,12 @@ export function PlateSearch() {
         ) : isError ? (
           <QueryError retry={() => void refetch()} />
         ) : isPending ? (
-          <Loader2 aria-label="Buscando" className="mx-auto size-6 animate-spin text-primary" />
+          <Loader2 aria-label="Buscando" className="mx-auto size-6 animate-spin text-link" />
         ) : data.length === 0 ? (
           <p className="text-center text-sm text-muted-foreground">Nenhuma placa cadastrada com “{term}”.</p>
         ) : (
           data.map((car) => (
-            <div key={`${car.visitor_id ?? car.user_id} ${car.plate}`} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div key={`${car.visitor_id ?? car.user_id} ${car.plate}`} className="rounded-3xl bg-card p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 wrap-anywhere">
                   <p className="text-lg font-bold">{car.full_name}</p>
@@ -95,8 +93,8 @@ export function PlateSearch() {
                   <div className="flex gap-2">
                     <Button
                       size="icon-lg"
-                      variant="ghost"
-                      className="bg-primary/10 text-primary"
+                      variant="secondary"
+                      className="rounded-full"
                       aria-label={`Editar carro de ${car.full_name}`}
                       onClick={() =>
                         setEditing({ id: car.visitor_id!, name: car.full_name, phone: car.phone ?? "", plate: car.plate })
@@ -107,6 +105,7 @@ export function PlateSearch() {
                     <Button
                       size="icon-lg"
                       variant="destructive"
+                      className="rounded-full"
                       aria-label={`Excluir carro de ${car.full_name}`}
                       onClick={() =>
                         setRemoving({ visible: true, id: car.visitor_id!, name: car.full_name, plate: car.plate })
@@ -130,8 +129,8 @@ export function PlateSearch() {
           ))
         )}
       </div>
-      <Button size="lg" variant="outline" className="mt-6 w-full" onClick={() => setEditing({ name: "", phone: "", plate: term })}>
-        <Plus /> Cadastrar carro de quem não usa o app
+      <Button size="lg" variant="secondary" className="mt-4 w-full" onClick={() => setEditing({ name: "", phone: "", plate: term })}>
+        <Plus /> Carro de quem não usa o app
       </Button>
       <ConfirmModal
         visible={removing.visible}

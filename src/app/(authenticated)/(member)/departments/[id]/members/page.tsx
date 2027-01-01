@@ -1,18 +1,32 @@
 "use client"
 
 import { use, useState } from "react"
-import { useRouter } from "next/navigation"
-import { ArrowLeft, Loader2, Plus, ShieldCheck, Trash } from "lucide-react"
-import { useMemberList } from "@/features/departments/useMemberList"
-import { JoinRequests } from "@/features/departments/JoinRequests"
-import { AddMemberModal, ConfirmModal } from "@/components/on-demand-modals"
+import { ChevronRight, Plus } from "lucide-react"
+import { Loading } from "@/components/loading"
 import { MemberAvatar } from "@/components/MemberAvatar"
+import { AddMemberModal, ConfirmModal } from "@/components/on-demand-modals"
+import { List, pillClass, pillRowClass, pressableRowClass, RowContent, Tag } from "@/components/page"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { JoinRequests } from "@/features/departments/JoinRequests"
+import { MemberDialog } from "@/features/departments/MemberDialog"
+import { useMemberList } from "@/features/departments/useMemberList"
+import { normalizeSearch } from "@/lib/search"
+import { cn } from "@/lib/utils"
 import type { DepartmentMember } from "@/types/department"
+
+// Larger teams get one filter per function.
+const FILTER_FROM = 15
+
+const functionsOf = (member: DepartmentMember) => member.member_functions?.map((mf) => mf.department_functions) ?? []
+
+function summarize(names: string[]) {
+  if (names.length === 0) return "Sem função"
+  return names.length > 3 ? `${names.slice(0, 2).join(", ")} e mais ${names.length - 2}` : names.join(", ")
+}
 
 export default function MemberListPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const router = useRouter()
-
   const {
     members,
     departmentLeaders,
@@ -25,198 +39,162 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
     removeFunctionFromMember,
   } = useMemberList(id)
 
+  const [search, setSearch] = useState("")
+  const [functionId, setFunctionId] = useState<string | null>(null)
+
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [showMember, setShowMember] = useState(false)
+
   const [showAddModal, setShowAddModal] = useState(false)
   const [modalMode, setModalMode] = useState<"add_member" | "add_function">("add_member")
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
 
-  const [confirmModalVisible, setConfirmModalVisible] = useState(false)
-  const [confirmConfig, setConfirmConfig] = useState<{
-    title: string
-    message: string
-    onConfirm: () => Promise<void>
-    isDestructive: boolean
-    loading: boolean
-  }>({
-    title: "",
-    message: "",
-    onConfirm: async () => {},
-    isDestructive: false,
-    loading: false,
-  })
+  const [confirmation, setConfirmation] = useState({ title: "", message: "", onConfirm: async () => {} })
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
-  const requestConfirmation = (
-    title: string,
-    message: string,
-    onConfirm: () => Promise<void>,
-    isDestructive = false
-  ) => {
-    setConfirmConfig({ title, message, onConfirm, isDestructive, loading: false })
-    setConfirmModalVisible(true)
+  const requestConfirmation = (title: string, message: string, onConfirm: () => Promise<void>) => {
+    setConfirmation({ title, message, onConfirm })
+    setShowConfirm(true)
   }
 
-  const handleConfirmAction = async () => {
-    setConfirmConfig((prev) => ({ ...prev, loading: true }))
+  const runConfirmation = async () => {
+    setConfirming(true)
     try {
-      await confirmConfig.onConfirm()
-      setConfirmModalVisible(false)
+      await confirmation.onConfirm()
+      setShowConfirm(false)
     } finally {
-      setConfirmConfig((prev) => ({ ...prev, loading: false }))
+      setConfirming(false)
     }
   }
 
-  const handleOpenAddMember = () => {
-    setModalMode("add_member")
-    setShowAddModal(true)
-  }
+  if (loading) return <Loading />
 
-  const handleOpenAddFunction = (memberId: string) => {
-    setModalMode("add_function")
-    setSelectedMemberId(memberId)
-    setShowAddModal(true)
-  }
-
-  const handleDeleteMember = (memberId: string) => {
-    requestConfirmation(
-      "Remover Membro",
-      "Tem certeza que deseja remover este membro? Todas as escalas futuras dele serão apagadas.",
-      async () => await removeMember(memberId),
-      true
-    )
-  }
-
-  const handleRemoveFunction = (memberId: string, functionId: string) => {
-    requestConfirmation(
-      "Remover Função",
-      "Deseja remover esta função do membro?",
-      async () => await removeFunctionFromMember(memberId, functionId),
-      true
-    )
-  }
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
-      </div>
-    )
-  }
+  const selected = members.find((member) => member.id === selectedId) ?? null
+  const missingFunctions = availableFunctions.filter((f) => !selected || !functionsOf(selected).some((own) => own.id === f.id))
+  const term = normalizeSearch(search)
+  const shown = members.filter(
+    (member) =>
+      (!functionId || functionsOf(member).some((func) => func.id === functionId)) &&
+      normalizeSearch([member.profiles?.full_name, ...functionsOf(member).map((func) => func.name)].join(" ")).includes(term)
+  )
 
   return (
-    <div className="relative min-h-screen pb-24">
-      <div className="flex items-center border-b border-border bg-card px-4 py-6">
-        <button
-          onClick={() => router.push(`/departments/${id}`)}
-          className="mr-3 rounded-lg bg-muted p-2"
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="text-xl font-bold">Todos os Membros</h1>
-      </div>
+    <div>
+      <JoinRequests departmentId={id} functions={availableFunctions} />
 
-      <div className="flex flex-col gap-3 py-4">
-        <JoinRequests departmentId={id} functions={availableFunctions} />
-        {members.length === 0 && (
-          <p className="mt-10 text-center text-muted-foreground">Nenhum membro.</p>
+      <div className="flex gap-2">
+        <Input
+          aria-label="Buscar por nome ou função"
+          placeholder="Nome ou função"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        {canEdit && (
+          <Button
+            size="lg"
+            onClick={() => {
+              setModalMode("add_member")
+              setShowAddModal(true)
+            }}
+          >
+            <Plus /> Incluir
+          </Button>
         )}
-        {members.map((member: DepartmentMember) => {
-          const functionsList = member.member_functions?.map((mf) => mf.department_functions) || []
-          const hasMoreFunctions = functionsList.length < availableFunctions.length
-          const isLeader = departmentLeaders.includes(member.user_id)
-
-          return (
-            <div
-              key={member.id}
-              className="mx-4 rounded-xl border border-border bg-card p-4 shadow-sm"
-            >
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex flex-1 items-center gap-3">
-                  <MemberAvatar
-                    avatarUrl={member.profiles.avatar_url}
-                    name={member.profiles.full_name}
-                    className="size-10 shrink-0"
-                    fallbackClassName="bg-primary/10 text-primary font-bold"
-                  />
-                  <div>
-                    <p className="text-base font-bold">{member.profiles?.full_name}</p>
-                    {isLeader && (
-                      <div className="mt-0.5 inline-flex items-center gap-1 self-start rounded-md bg-warning/10 px-2 py-0.5">
-                        <ShieldCheck className="size-2.5 text-warning" />
-                        <span className="text-[10px] font-bold text-warning">LÍDER</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {canEdit && (
-                  <button
-                    onClick={() => handleDeleteMember(member.id)}
-                    className="rounded-full bg-muted p-2"
-                  >
-                    <Trash className="size-4 text-destructive" />
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {functionsList.map((func) => (
-                  <button
-                    key={func.id}
-                    disabled={!canEdit}
-                    onClick={() => handleRemoveFunction(member.id, func.id)}
-                    className="flex items-center gap-1 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5"
-                  >
-                    <span className="text-xs font-semibold text-primary">{func.name}</span>
-                    {canEdit && <span className="text-xs text-primary/70">×</span>}
-                  </button>
-                ))}
-                {canEdit && hasMoreFunctions && (
-                  <button
-                    onClick={() => handleOpenAddFunction(member.id)}
-                    className="rounded-lg border border-dashed border-border bg-muted px-3 py-1.5"
-                  >
-                    <span className="text-xs font-semibold text-muted-foreground">+ Add</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )
-        })}
       </div>
 
-      {canEdit && (
-        <button
-          onClick={handleOpenAddMember}
-          className="fixed bottom-24 right-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg md:bottom-6"
-        >
-          <Plus className="size-6" />
-        </button>
+      {members.length >= FILTER_FROM && availableFunctions.length > 1 && (
+        <div className={cn(pillRowClass, "mt-2")}>
+          {availableFunctions.map((func) => (
+            <button
+              key={func.id}
+              aria-pressed={functionId === func.id}
+              className={pillClass(functionId === func.id)}
+              onClick={() => setFunctionId(functionId === func.id ? null : func.id)}
+            >
+              {func.name}
+            </button>
+          ))}
+        </div>
       )}
+
+      <p aria-live="polite" className="mt-4 mb-2 text-sm text-muted-foreground">
+        {shown.length === 1 ? "1 pessoa" : `${shown.length} pessoas`}
+      </p>
+      {shown.length > 0 ? (
+        <List>
+          {shown.map((member) => (
+            <button
+              key={member.id}
+              className={pressableRowClass}
+              onClick={() => {
+                setSelectedId(member.id)
+                setShowMember(true)
+              }}
+            >
+              <MemberAvatar avatarUrl={member.profiles?.avatar_url} name={member.profiles?.full_name} />
+              <RowContent
+                title={member.profiles?.full_name || "Sem nome"}
+                detail={summarize(functionsOf(member).map((func) => func.name))}
+              />
+              {departmentLeaders.includes(member.user_id) && <Tag tone="link">Líder</Tag>}
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+        </List>
+      ) : (
+        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+          {members.length ? "Ninguém com esse nome ou função." : "Nenhum membro."}
+        </p>
+      )}
+
+      <MemberDialog
+        member={selected}
+        open={showMember && !!selected}
+        isLeader={!!selected && departmentLeaders.includes(selected.user_id)}
+        canEdit={canEdit}
+        canAddFunction={missingFunctions.length > 0}
+        reportHref={`/departments/${id}/report?member=${selected?.id}`}
+        onClose={() => setShowMember(false)}
+        onAddFunction={() => {
+          setShowMember(false)
+          setModalMode("add_function")
+          setShowAddModal(true)
+        }}
+        onRemoveFunction={(funcId) => {
+          const memberId = selected!.id
+          setShowMember(false)
+          requestConfirmation("Remover função", "Remover esta função do membro?", () => removeFunctionFromMember(memberId, funcId))
+        }}
+        onRemove={() => {
+          const memberId = selected!.id
+          setShowMember(false)
+          requestConfirmation(
+            "Remover da equipe",
+            `Remover ${selected!.profiles.full_name}? Todas as escalas dessa pessoa nesta equipe serão apagadas.`,
+            () => removeMember(memberId)
+          )
+        }}
+      />
 
       <AddMemberModal
         visible={showAddModal}
         mode={modalMode}
         departmentId={id}
-        availableFunctions={
-          modalMode === "add_function" && selectedMemberId
-            ? availableFunctions.filter(
-                (f) =>
-                  !members
-                    .find((m) => m.id === selectedMemberId)
-                    ?.member_functions?.some((mf) => mf.department_functions.id === f.id)
-              )
-            : availableFunctions
-        }
+        availableFunctions={modalMode === "add_function" ? missingFunctions : availableFunctions}
         onClose={() => setShowAddModal(false)}
         onSaveMember={addMember}
-        onSaveFunctions={(functions) => addFunctionsToMember(selectedMemberId!, functions)}
+        onSaveFunctions={(functions) => addFunctionsToMember(selectedId!, functions)}
       />
 
       <ConfirmModal
-        visible={confirmModalVisible}
-        title={confirmConfig.title}
-        message={confirmConfig.message}
-        isDestructive={confirmConfig.isDestructive}
-        loading={confirmConfig.loading}
-        onConfirm={handleConfirmAction}
-        onCancel={() => setConfirmModalVisible(false)}
+        visible={showConfirm}
+        title={confirmation.title}
+        message={confirmation.message}
+        confirmLabel="Remover"
+        isDestructive
+        loading={confirming}
+        onConfirm={runConfirmation}
+        onCancel={() => setShowConfirm(false)}
       />
     </div>
   )

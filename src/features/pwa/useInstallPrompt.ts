@@ -7,6 +7,9 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>
 }
 
+// The browser offers it once, often before the page with the button opens.
+let savedPrompt: BeforeInstallPromptEvent | null = null
+
 export function useInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   // matchMedia/navigator aren't available during SSR, so the real values can
@@ -22,12 +25,16 @@ export function useInstallPrompt() {
       isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent) && !("MSStream" in window),
     })
 
+    setDeferredPrompt(savedPrompt)
+
     function handleBeforeInstallPrompt(event: Event) {
       event.preventDefault()
-      setDeferredPrompt(event as BeforeInstallPromptEvent)
+      savedPrompt = event as BeforeInstallPromptEvent
+      setDeferredPrompt(savedPrompt)
     }
 
     function handleAppInstalled() {
+      savedPrompt = null
       setDeferredPrompt(null)
       setEnvironment((prev) => ({ ...prev, isStandalone: true }))
     }
@@ -44,6 +51,7 @@ export function useInstallPrompt() {
     if (!deferredPrompt) return
     await deferredPrompt.prompt()
     await deferredPrompt.userChoice
+    savedPrompt = null
     setDeferredPrompt(null)
   }, [deferredPrompt])
 

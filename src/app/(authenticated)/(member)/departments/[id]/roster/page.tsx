@@ -1,33 +1,28 @@
 "use client"
 
-import { use, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { ArrowLeft, ChevronLeft, ChevronRight, Filter, Loader2, Trash2 } from "lucide-react"
-import { format } from "date-fns"
+import { use, useEffect, useRef, useState } from "react"
+import { format, isSameMonth } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { createClient } from "@/lib/supabase/client"
+import { Loading } from "@/components/loading"
+import { MemberAvatar } from "@/components/MemberAvatar"
+import { List, MonthNav, pillClass, pillRowClass, pressableRowClass, RowContent } from "@/components/page"
+import { TeamSlots } from "@/components/team-slots"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { useDepartmentRosterGrid } from "@/features/roster/useDepartmentRosterGrid"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { normalizeSearch } from "@/lib/search"
+import { shortServiceName } from "@/lib/service-name"
+import { cn } from "@/lib/utils"
+import type { GridColumn } from "@/types/department-roster"
+
+// From here on the sheet gets a search field.
+const SEARCH_FROM = 9
+
+const columnKey = (column: GridColumn) => `${column.dateStr} ${column.service.id}`
 
 export default function DepartmentRosterPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: departmentId } = use(params)
-  const router = useRouter()
-  const supabase = createClient()
-
-  const [departmentName, setDepartmentName] = useState("")
-
-  useEffect(() => {
-    supabase
-      .from("departments")
-      .select("name")
-      .eq("id", departmentId)
-      .single()
-      .then(({ data }) => {
-        if (data) setDepartmentName(data.name)
-      })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [departmentId])
-
   const {
     currentMonth,
     loading,
@@ -37,183 +32,189 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     showMemberSelect,
     setShowMemberSelect,
     selectedCell,
+    setSelectedCell,
     isSelectedCellFilled,
     doubleShiftHours,
     saving,
     prevMonth,
     nextMonth,
-    getCellLabel,
+    getCell,
+    getTimesScheduled,
     getFilteredMembers,
     handleAddMember,
     handleRemoveDirectly,
-    setSelectedCell,
   } = useDepartmentRosterGrid(departmentId)
 
-  const filteredMembers = getFilteredMembers()
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [onlyOpen, setOnlyOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const selectedButton = useRef<HTMLButtonElement>(null)
+
+  const today = format(new Date(), "yyyy-MM-dd")
+  // Opens on the next service. Other months open on their first one.
+  const column =
+    gridColumns.find((col) => columnKey(col) === selectedKey) ??
+    (isSameMonth(currentMonth, new Date()) ? gridColumns.find((col) => col.dateStr >= today) : undefined) ??
+    gridColumns[0]
+  const currentKey = column && columnKey(column)
+
+  useEffect(() => {
+    selectedButton.current?.scrollIntoView({ inline: "center", block: "nearest" })
+  }, [currentKey])
+
+  const countOpen = (col: GridColumn) =>
+    functions.filter((func) => !getCell(func.id, col.dateStr, col.service.id).isComplete).length
+  const open = column ? countOpen(column) : 0
+  const filled = functions.length - open
+  const compact = functions.length > 8
+
+  const slots = column
+    ? functions.map((func) => {
+        const cell = getCell(func.id, column.dateStr, column.service.id)
+        return {
+          id: func.id,
+          role: func.name,
+          name: cell.name,
+          isMe: cell.isMe,
+          incomplete: !!cell.name && !cell.isComplete,
+          ...(canEdit && {
+            action: "choose" as const,
+            onSelect: () => {
+              setSelectedCell({ functionId: func.id, functionName: func.name, serviceId: column.service.id, date: column.date })
+              setSearch("")
+              setShowMemberSelect(true)
+            },
+          }),
+        }
+      })
+    : []
+
+  const available = getFilteredMembers()
+    .map((member) => ({ ...member, name: member.profiles?.full_name || "Sem nome", times: getTimesScheduled(member.id) }))
+    .sort((a, b) => a.times - b.times || a.name.localeCompare(b.name))
+  const shownMembers = available.filter((member) => normalizeSearch(member.name).includes(normalizeSearch(search)))
+  const monthName = format(currentMonth, "MMMM", { locale: ptBR })
 
   return (
-    <div>
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-6 py-4">
-        <div className="flex items-center">
-          <button
-            onClick={() => router.push(`/departments/${departmentId}`)}
-            className="mr-4 rounded-xl bg-muted p-2"
-          >
-            <ArrowLeft className="size-5" />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold">{departmentName}</h1>
-            <p className="text-sm text-muted-foreground">Escala Mensal</p>
+    <>
+      <MonthNav month={currentMonth} onPrev={prevMonth} onNext={nextMonth} />
+
+      {loading ? (
+        <Loading />
+      ) : !column ? (
+        <p className="py-10 text-center text-muted-foreground">Nenhum culto neste mês.</p>
+      ) : functions.length === 0 ? (
+        <p className="py-10 text-center text-muted-foreground">Esta equipe ainda não tem funções para escalar.</p>
+      ) : (
+        <>
+          <div className={cn(pillRowClass, "mt-3")}>
+            {gridColumns.map((col) => {
+              const key = columnKey(col)
+              const spots = countOpen(col)
+              const selected = key === currentKey
+              return (
+                <button
+                  key={key}
+                  ref={selected ? selectedButton : undefined}
+                  aria-pressed={selected}
+                  onClick={() => setSelectedKey(key)}
+                  className={cn(
+                    "min-w-26 shrink-0 rounded-2xl px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    selected ? "bg-foreground text-background" : "bg-card hover:bg-muted"
+                  )}
+                >
+                  <span className="block text-[15px] font-bold first-letter:uppercase">
+                    {format(col.date, "EEEEEE d", { locale: ptBR })}
+                  </span>
+                  <span className="block text-[13px] whitespace-nowrap">{shortServiceName(col.service.name)}</span>
+                  <span className={cn("block text-[13px] font-semibold", spots > 0 && !selected && "text-warning")}>
+                    {spots === 0 ? "Completa" : spots === 1 ? "1 vaga" : `${spots} vagas`}
+                  </span>
+                </button>
+              )
+            })}
           </div>
-        </div>
 
-        <div className="flex items-center rounded-xl bg-muted p-1">
-          <button onClick={prevMonth} className="p-2">
-            <ChevronLeft className="size-5" />
-          </button>
-          <span className="min-w-[140px] px-4 text-center font-bold capitalize">
-            {format(currentMonth, "MMMM yyyy", { locale: ptBR })}
-          </span>
-          <button onClick={nextMonth} className="p-2">
-            <ChevronRight className="size-5" />
-          </button>
-        </div>
-      </div>
-
-      <div className="p-4">
-        {loading && gridColumns.length === 0 ? (
-          <div className="flex justify-center py-20">
-            <Loader2 className="size-8 animate-spin text-primary" />
+          <div className="mt-4 flex min-h-11 items-center justify-between">
+            <p className="font-bold">{open ? `${filled} de ${functions.length} preenchidas` : "Escala completa"}</p>
+            {compact && open > 0 && filled > 0 && (
+              <button aria-pressed={onlyOpen} className={pillClass(onlyOpen)} onClick={() => setOnlyOpen(!onlyOpen)}>
+                Só vagas
+              </button>
+            )}
           </div>
-        ) : (
-          <div className="mx-auto flex max-w-[1400px] flex-wrap justify-center gap-4">
-            {gridColumns.map((col, index) => (
-              <div
-                key={index}
-                className="mb-2 w-[320px] rounded-sm border-2 border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900"
-              >
-                <div className="bg-zinc-950 px-2 py-1 text-center">
-                  <p className="text-xs font-bold uppercase text-white">
-                    {format(col.date, "dd")} | {format(col.date, "EEEE", { locale: ptBR })} {col.service.name}
-                  </p>
-                </div>
-
-                {functions.map((func, fIndex) => {
-                  const cellLabel = getCellLabel(func.id, col.dateStr, col.service.id)
-                  const isLast = fIndex === functions.length - 1
-
-                  return (
-                    <div
-                      key={func.id}
-                      className={`flex ${!isLast ? "border-b-2 border-black" : ""}`}
-                    >
-                      <div className="w-[35%] justify-center border-r-2 border-black bg-white p-1.5 dark:bg-zinc-900">
-                        <p className="text-[11px] font-bold text-black dark:text-zinc-100">
-                          {func.name}
-                        </p>
-                      </div>
-
-                      {canEdit ? (
-                        <button
-                          onClick={() => {
-                            setSelectedCell({
-                              functionId: func.id,
-                              functionName: func.name,
-                              serviceId: col.service.id,
-                              date: col.date,
-                            })
-                            setShowMemberSelect(true)
-                          }}
-                          className="flex w-[65%] items-center justify-center bg-white p-1.5 dark:bg-zinc-900"
-                        >
-                          {cellLabel ? (
-                            <p className="text-center text-[11px] font-bold text-primary">
-                              {cellLabel}
-                            </p>
-                          ) : (
-                            <p className="text-center text-[11px] font-bold text-muted-foreground">--</p>
-                          )}
-                        </button>
-                      ) : (
-                        <div className="flex w-[65%] items-center justify-center bg-white p-1.5 dark:bg-zinc-900">
-                          {cellLabel ? (
-                            <p className="text-center text-[11px] font-bold text-primary">
-                              {cellLabel}
-                            </p>
-                          ) : (
-                            <p className="text-center text-[11px] font-bold text-muted-foreground">--</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+          <div aria-hidden className="mt-2 mb-4 h-2 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(filled / functions.length) * 100}%` }} />
           </div>
-        )}
-      </div>
+
+          <TeamSlots
+            compact={compact}
+            slots={compact && onlyOpen && open > 0 ? slots.filter((slot) => !slot.name || slot.incomplete) : slots}
+          />
+        </>
+      )}
 
       <Dialog open={showMemberSelect} onOpenChange={setShowMemberSelect}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-sm">
-          <div className="flex items-start justify-between">
-            <div className="flex-1 pr-2">
-              <DialogTitle>{selectedCell?.functionName}</DialogTitle>
-              {selectedCell && (
-                <p className="mt-1 text-xs font-medium capitalize text-muted-foreground">
-                  {format(selectedCell.date, "dd 'de' MMMM", { locale: ptBR })}
-                </p>
-              )}
-              {doubleShiftHours.length > 1 && (
-                <p className="mt-2 text-xs font-medium text-primary">
-                  Vale para os cultos das {doubleShiftHours.join(" e das ")}. Só aparece quem pode nos dois.
-                </p>
-              )}
-            </div>
+        <DialogContent>
+          <div>
+            <DialogTitle>{selectedCell?.functionName}</DialogTitle>
+            <DialogDescription className="mt-1 first-letter:uppercase">
+              {selectedCell && format(selectedCell.date, "EEEE, d 'de' MMMM", { locale: ptBR })}. Quem pode, começando por
+              quem serviu menos.
+            </DialogDescription>
+            {doubleShiftHours.length > 1 && (
+              <p className="mt-2 text-sm font-medium text-link">
+                Vale para os cultos das {doubleShiftHours.join(" e das ")}. Só aparece quem pode nos dois.
+              </p>
+            )}
           </div>
 
-          {isSelectedCellFilled && (
-            <button
-              onClick={() => handleRemoveDirectly()}
-              disabled={saving}
-              className="flex items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3"
-            >
-              {saving ? (
-                <Loader2 className="size-4 animate-spin text-destructive" />
-              ) : (
-                <>
-                  <Trash2 className="size-4 text-destructive" />
-                  <span className="text-sm font-bold text-destructive">Remover da Escala</span>
-                </>
-              )}
-            </button>
+          {available.length >= SEARCH_FROM && (
+            <Input
+              aria-label="Buscar por nome"
+              placeholder={`Buscar entre ${available.length} pessoas`}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
           )}
 
-          <p className="ml-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Disponíveis
-          </p>
-
-          {filteredMembers.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-4 py-8">
-              <Filter className="size-8 text-muted-foreground" />
-              <p className="text-center text-sm font-bold text-muted-foreground">Ninguém disponível</p>
-            </div>
+          {shownMembers.length === 0 ? (
+            <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">
+              {available.length ? "Ninguém disponível com esse nome."
+                : isSelectedCellFilled
+                  ? "Ninguém mais disponível para esta função."
+                  : "Ninguém disponível para esta função."}
+            </p>
           ) : (
-            <div className="flex flex-col gap-2">
-              {filteredMembers.map((item) => (
+            <List>
+              {shownMembers.map((member) => (
                 <button
-                  key={item.id}
-                  onClick={() => handleAddMember(item.id)}
+                  key={member.id}
+                  onClick={() => handleAddMember(member.id)}
                   disabled={saving}
-                  className="rounded-xl border border-border bg-card p-3 text-left"
+                  className={cn(pressableRowClass, "disabled:opacity-50")}
                 >
-                  <p className="text-sm font-bold">{item.profiles?.full_name || "Sem nome"}</p>
+                  <MemberAvatar avatarUrl={member.profiles?.avatar_url} name={member.name} />
+                  <RowContent
+                    title={member.name}
+                    detail={
+                      member.times
+                        ? `${member.times === 1 ? "1 culto" : `${member.times} cultos`} em ${monthName}`
+                        : `Ainda sem escala em ${monthName}`
+                    }
+                  />
                 </button>
               ))}
-            </div>
+            </List>
+          )}
+
+          {isSelectedCellFilled && (
+            <Button variant="destructive" size="lg" disabled={saving} onClick={() => handleRemoveDirectly()}>
+              Tirar da escala
+            </Button>
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

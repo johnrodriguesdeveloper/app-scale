@@ -3,6 +3,8 @@ export interface ConfirmModalProps {
   title: string
   message: string
   isDestructive?: boolean
+  /** What the destructive button says. "Excluir" by default. */
+  confirmLabel?: string
   loading?: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -18,7 +20,6 @@ export interface PromptModalProps {
   loading?: boolean
   onConfirm: () => void
   onCancel: () => void
-  confirmButtonColor?: string
 }
 
 export interface FeedbackModalProps {

@@ -12,10 +12,10 @@ export default function ForgotPasswordPage() {
     useForgotPassword()
 
   return (
-    <div className="flex min-h-screen flex-col justify-center px-6 py-12">
-      <div className="mx-auto w-full max-w-md">
+    <div className="flex min-h-screen flex-col justify-center px-4 py-12">
+      <div className="mx-auto w-full max-w-md rounded-[28px] bg-card p-6 sm:p-8">
         <div className="mb-8 flex flex-col items-center">
-          <div className="mb-4 rounded-full bg-primary p-4 shadow-lg shadow-primary/20">
+          <div className="mb-4 rounded-3xl bg-primary p-4">
             <KeyRound className="size-8 text-primary-foreground" />
           </div>
           <h1 className="mb-2 text-3xl font-bold">Recuperar Senha</h1>
@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
             disabled={loading}
           />
 
-          <Button type="submit" size="lg" disabled={loading || !email.trim()} className="shadow-lg">
+          <Button type="submit" size="lg" disabled={loading || !email.trim()}>
             {loading ? <Loader2 className="size-5 animate-spin" /> : "Enviar Link"}
           </Button>
 

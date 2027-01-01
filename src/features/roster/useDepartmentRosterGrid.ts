@@ -34,6 +34,8 @@ interface RosterStructure {
   members: RosterGridMember[]
   /** Services that are always scheduled together in this department. */
   eveningServices: { id: string; hour: string }[]
+  /** The signed-in user, to point out their own spot. */
+  userId: string | undefined
 }
 
 interface RosterMonthData {
@@ -48,7 +50,7 @@ async function fetchRosterStructure(
   supabase: ReturnType<typeof createClient>,
   departmentId: string
 ): Promise<RosterStructure> {
-  const [servicesRes, funcsRes, membersRes, { data: department }] = await Promise.all([
+  const [servicesRes, funcsRes, membersRes, { data: department }, user] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week"),
     supabase.from("department_functions").select("*").eq("department_id", departmentId).order("name"),
     supabase
@@ -57,6 +59,7 @@ async function fetchRosterStructure(
       .eq("department_id", departmentId),
     // Throws so a failed request never lets a leader schedule half of a double shift.
     supabase.from("departments").select("is_double_shift_sunday").eq("id", departmentId).single().throwOnError(),
+    getSessionUser(supabase),
   ])
 
   const allServiceDays = servicesRes.data || []
@@ -64,6 +67,7 @@ async function fetchRosterStructure(
   return {
     allServiceDays,
     eveningServices: department.is_double_shift_sunday ? getSundayEveningServices(allServiceDays) : [],
+    userId: user?.id,
     functions: funcsRes.data || [],
     members: (membersRes.data as unknown as RosterGridMember[]) || [],
   }
@@ -150,6 +154,7 @@ async function fetchRosterMonthData(
     member_id: r.member_id,
     service_day_id: r.service_day_id,
     schedule_date: r.schedule_date,
+    user_id: r.department_members?.user_id,
     member_name: r.department_members?.profiles?.full_name || "Escalado",
   }))
 
@@ -259,15 +264,25 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
         ) ?? []
     )
 
-  const getCellLabel = (functionId: string, dateStr: string, serviceId: string) => {
+  const getCell = (functionId: string, dateStr: string, serviceId: string) => {
     const entries = getCellEntries(functionId, dateStr, serviceId)
+    const isComplete = entries.length === getServiceIds(serviceId).length
     const sameMember = entries.every((e) => e.member_id === entries[0].member_id)
-    if (sameMember && entries.length === getServiceIds(serviceId).length) return entries[0].member_name
-    // Older schedules may have different people, or only one of the evening services filled.
-    return entries
-      .map((e) => `${e.member_name} (${eveningServices.find((s) => s.id === e.service_day_id)?.hour})`)
-      .join(" / ")
+    return {
+      isComplete,
+      isMe: entries.some((e) => e.user_id && e.user_id === structure?.userId),
+      name:
+        sameMember && isComplete
+          ? entries[0].member_name
+          : // Older schedules may have different people, or only one of the evening services filled.
+            entries
+              .map((e) => `${e.member_name} (${eveningServices.find((s) => s.id === e.service_day_id)?.hour})`)
+              .join(" / "),
+    }
   }
+
+  /** Services the member has this month in this department. Each evening service counts, as in the report. */
+  const getTimesScheduled = (memberId: string) => rosterEntries.filter((e) => e.member_id === memberId).length
 
   const selectedServiceIds = selectedCell ? getServiceIds(selectedCell.serviceId) : []
   const selectedEntries = selectedCell
@@ -384,7 +399,8 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     saving: addMemberMutation.isPending || removeDirectlyMutation.isPending,
     prevMonth,
     nextMonth,
-    getCellLabel,
+    getCell,
+    getTimesScheduled,
     getFilteredMembers,
     handleAddMember: (memberDbId: string) => addMemberMutation.mutateAsync(memberDbId),
     handleRemoveDirectly: () => removeDirectlyMutation.mutateAsync(),

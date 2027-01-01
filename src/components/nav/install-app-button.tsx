@@ -22,8 +22,7 @@ export function InstallAppButton({ className }: { className?: string }) {
   return (
     <>
       <Button
-        variant="outline"
-        size="sm"
+        variant="secondary"
         className={className}
         onClick={canInstall ? promptInstall : () => setShowIOSInstructions(true)}
       >
@@ -37,11 +36,11 @@ export function InstallAppButton({ className }: { className?: string }) {
           <DialogDescription asChild>
             <ol className="flex flex-col gap-3 pt-2 text-left text-sm text-foreground">
               <li className="flex items-center gap-3">
-                <Share className="size-5 shrink-0 text-primary" />
+                <Share className="size-5 shrink-0 text-link" />
                 Toque em <strong>Compartilhar</strong> na barra do Safari.
               </li>
               <li className="flex items-center gap-3">
-                <SquarePlus className="size-5 shrink-0 text-primary" />
+                <SquarePlus className="size-5 shrink-0 text-link" />
                 Selecione <strong>Adicionar à Tela de Início</strong>.
               </li>
             </ol>

@@ -3,8 +3,7 @@ import { addDays, addMonths, getDate, startOfMonth, subMonths } from "date-fns"
 /** Last day of the month on which members can still edit the next month. */
 export const AVAILABILITY_DEADLINE_DAY = 20
 
-export const getTargetMonthDate = () => {
-  const hoje = new Date()
+export const getTargetMonthDate = (hoje = new Date()) => {
   const diaAtual = getDate(hoje)
 
   let dataAlvo = addMonths(startOfMonth(hoje), 1)

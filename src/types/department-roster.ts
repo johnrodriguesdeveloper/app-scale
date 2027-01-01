@@ -19,6 +19,7 @@ export interface RosterGridEntry {
   member_id: string | null
   service_day_id: string | null
   schedule_date: string
+  user_id: string | undefined
   member_name: string
 }
 

@@ -17,6 +17,7 @@ export function ConfirmModal({
   title,
   message,
   isDestructive = false,
+  confirmLabel = "Excluir",
   loading = false,
   onConfirm,
   onCancel,
@@ -36,7 +37,7 @@ export function ConfirmModal({
             {isDestructive ? (
               <AlertTriangle className="size-6 text-destructive" />
             ) : (
-              <Shield className="size-6 text-primary" />
+              <Shield className="size-6 text-link" />
             )}
           </div>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -54,7 +55,7 @@ export function ConfirmModal({
             {loading ? (
               <Loader2 className="size-4 animate-spin" />
             ) : isDestructive ? (
-              "Excluir"
+              confirmLabel
             ) : (
               "Confirmar"
             )}

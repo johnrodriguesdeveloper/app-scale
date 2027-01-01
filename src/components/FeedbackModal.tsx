@@ -33,10 +33,10 @@ export function FeedbackModal({ visible, type, title, message, onClose }: Feedba
         <Button
           size="lg"
           onClick={onClose}
-          className={cn("w-full", isSuccess ? "bg-success hover:bg-success/90" : "")}
+          className="w-full"
           variant={isSuccess ? "default" : "destructive"}
         >
-          {isSuccess ? "Continuar" : "Tentar Novamente"}
+          {isSuccess ? "Continuar" : "Tentar novamente"}
         </Button>
       </DialogContent>
     </Dialog>

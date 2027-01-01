@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { getAuthenticatedClient } from "@/lib/supabase/server"
+import { AppShell } from "@/components/nav/app-shell"
 import { SessionCache } from "@/components/nav/session-cache"
 
 export default async function MemberLayout({
@@ -21,7 +22,7 @@ export default async function MemberLayout({
   return (
     <>
       <SessionCache userId={user.id} />
-      {children}
+      <AppShell>{children}</AppShell>
     </>
   )
 }

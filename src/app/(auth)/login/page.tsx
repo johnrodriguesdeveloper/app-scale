@@ -22,13 +22,13 @@ export default function LoginPage() {
   } = useLogin()
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 py-12">
-      <div className="mb-12 w-full max-w-md rounded-lg border bg-card p-8 shadow-2xl shadow-primary/5">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="mb-8 w-full max-w-md rounded-[28px] bg-card p-6 sm:p-8">
         <div className="mb-10 flex flex-col items-center">
-          <div className="mb-5 rounded-full bg-primary p-4 shadow-lg shadow-primary/30">
+          <div className="mb-5 rounded-3xl bg-primary p-4">
             <Calendar className="size-8 text-primary-foreground" />
           </div>
-          <h1 className="mb-2 text-center text-3xl font-extrabold tracking-tight">Escala Verbo</h1>
+          <h1 className="mb-2 text-center text-3xl font-bold tracking-tight">Escala Verbo</h1>
           <p className="text-center text-sm font-medium text-muted-foreground">
             Gerencie suas escalas de forma simples
           </p>
@@ -71,12 +71,12 @@ export default function LoginPage() {
           />
 
           <div className="flex items-center justify-end">
-            <Link href="/forgot-password" className="text-sm font-semibold text-primary">
+            <Link href="/forgot-password" className="text-sm font-semibold text-link">
               Esqueceu a senha?
             </Link>
           </div>
 
-          <Button type="submit" size="lg" disabled={loading} className="shadow-lg shadow-primary/20">
+          <Button type="submit" size="lg" disabled={loading}>
             {loading ? (
               <Loader2 className="size-5 animate-spin" />
             ) : (
@@ -87,7 +87,7 @@ export default function LoginPage() {
             )}
           </Button>
 
-          <Button asChild variant="outline" size="lg" disabled={loading}>
+          <Button asChild variant="secondary" size="lg" disabled={loading}>
             <Link href="/signup">
               <UserPlus className="size-5" />
               Criar nova conta
@@ -104,7 +104,7 @@ export default function LoginPage() {
           rel="noreferrer"
           className="text-xs text-muted-foreground hover:opacity-70"
         >
-          Developed by <span className="font-bold text-primary">John Rodrigues</span>
+          Feito por <span className="font-bold text-link">John Rodrigues</span>
         </a>
       </div>
 

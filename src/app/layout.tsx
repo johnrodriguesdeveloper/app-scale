@@ -30,9 +30,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
-    { media: "(prefers-color-scheme: light)", color: "#2563eb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0e1c" },
+    { media: "(prefers-color-scheme: light)", color: "#eef2fd" },
   ],
+  // Lets the bottom menu and the sheets keep clear of the phone's home bar.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

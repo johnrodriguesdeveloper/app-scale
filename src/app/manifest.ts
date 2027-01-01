@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Gestão de escalas e disponibilidade da equipe",
     start_url: "/",
     display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#09090b",
+    background_color: "#0a0e1c",
+    theme_color: "#0a0e1c",
     icons: [
       {
         src: "/icons/icon-192.png",

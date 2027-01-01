@@ -79,7 +79,7 @@ export function AddMemberModal({
     <Dialog open={visible} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex h-[70vh] max-h-[600px] flex-col sm:max-w-md">
         <DialogTitle>
-          {mode === "add_member" ? (step === 1 ? "Selecionar Membro" : "Atribuir Funções") : "Adicionar Funções"}
+          {mode === "add_member" ? (step === 1 ? "Incluir na equipe" : "Escolher funções") : "Incluir funções"}
         </DialogTitle>
 
         {errorMsg ? (
@@ -91,20 +91,20 @@ export function AddMemberModal({
         <div className="flex-1 overflow-y-auto">
           {step === 1 && mode === "add_member" && (
             <>
-              <div className="mb-4 flex items-center gap-3 rounded-xl border border-input bg-muted/30 px-4 py-1">
+              <div className="mb-4 flex items-center gap-3 rounded-xl bg-card px-4 dark:bg-muted">
                 <Search className="size-4 text-muted-foreground" />
                 <Input
                   value={search.text}
                   onChange={(e) => search.setText(e.target.value)}
                   placeholder="Buscar por nome..."
-                  className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+                  className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
                 />
               </div>
               <div className="flex flex-col gap-2">
                 {search.failed ? (
                   <QueryError retry={() => void search.retry()} />
                 ) : search.searching ? (
-                  <Loader2 className="mx-auto my-4 size-6 animate-spin text-primary" />
+                  <Loader2 className="mx-auto my-4 size-6 animate-spin text-link" />
                 ) : search.results.length === 0 && (
                   <p className="p-4 text-center text-muted-foreground">Nenhum usuário encontrado.</p>
                 )}
@@ -116,13 +116,13 @@ export function AddMemberModal({
                       "rounded-xl border p-4 text-left",
                       selectedProfileId === item.id
                         ? "border-primary bg-primary/10"
-                        : "border-border bg-muted/30"
+                        : "border-transparent bg-card"
                     )}
                   >
                     <p
                       className={cn(
                         "font-semibold",
-                        selectedProfileId === item.id && "text-primary"
+                        selectedProfileId === item.id && "text-link"
                       )}
                     >
                       {item.full_name || "Sem nome"}
@@ -131,7 +131,7 @@ export function AddMemberModal({
                   </button>
                 ))}
                 {search.hasMore && (
-                  <button disabled={search.loadingMore} className="p-2 text-primary" onClick={() => search.loadMore()}>
+                  <button disabled={search.loadingMore} className="p-2 text-link" onClick={() => search.loadMore()}>
                     {search.loadingMore ? "Carregando..." : "Ver mais"}
                   </button>
                 )}
@@ -152,14 +152,14 @@ export function AddMemberModal({
                     onClick={() => toggleFunction(item.id)}
                     className={cn(
                       "flex items-center justify-between rounded-xl border p-4 text-left",
-                      isSelected ? "border-primary bg-primary/10" : "border-border bg-muted/30"
+                      isSelected ? "border-primary bg-primary/10" : "border-transparent bg-card"
                     )}
                   >
-                    <span className={cn("font-semibold", isSelected && "text-primary")}>
+                    <span className={cn("font-semibold", isSelected && "text-link")}>
                       {item.name}
                     </span>
                     {isSelected ? (
-                      <CheckSquare className="size-5 text-primary" />
+                      <CheckSquare className="size-5 text-link" />
                     ) : (
                       <Square className="size-5 text-muted-foreground" />
                     )}

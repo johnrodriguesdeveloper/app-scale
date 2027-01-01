@@ -1,13 +1,18 @@
 "use client"
 
-import { use, useEffect, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
-import { ArrowLeft, CalendarClock, Loader2, Search, ShieldAlert } from "lucide-react"
-import { format } from "date-fns"
+import { use, useState } from "react"
+import { format, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { createClient } from "@/lib/supabase/client"
-import { cn } from "@/lib/utils"
+import { Loading } from "@/components/loading"
+import { MemberAvatar } from "@/components/MemberAvatar"
+import { AvailabilityLegend, availabilityDays, MonthCalendar } from "@/components/month-calendar"
+import { List, MonthNav, pillClass, pillRowClass, pressableRowClass, rowClass, RowContent, Tag } from "@/components/page"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { useDepartmentReport } from "@/features/departments/useDepartmentReport"
+import { normalizeSearch } from "@/lib/search"
+import { cn } from "@/lib/utils"
+import type { VolunteerReportRow } from "@/types/department-report"
 
 type SortMode = "name" | "scheduled" | "available"
 
@@ -17,325 +22,173 @@ const SORT_OPTIONS: { mode: SortMode; label: string }[] = [
   { mode: "available", label: "Mais disponíveis" },
 ]
 
-// Case- and accent-insensitive, so "sabado" finds "sábado".
-function normalizeSearch(text: string) {
-  return text.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+const sorters: Record<SortMode, (a: VolunteerReportRow, b: VolunteerReportRow) => number> = {
+  name: () => 0,
+  scheduled: (a, b) => b.timesScheduled - a.timesScheduled,
+  available: (a, b) => b.timesAvailable - a.timesAvailable,
 }
 
-export default function DepartmentReportPage({ params }: { params: Promise<{ id: string }> }) {
+export default function DepartmentReportPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ member?: string }>
+}) {
   const { id: departmentId } = use(params)
-  const router = useRouter()
-  const supabase = createClient()
-
-  const [departmentName, setDepartmentName] = useState("")
-
-  useEffect(() => {
-    supabase
-      .from("departments")
-      .select("name")
-      .eq("id", departmentId)
-      .single()
-      .then(({ data }) => {
-        if (data) setDepartmentName(data.name)
-      })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [departmentId])
-
+  // Members link straight to one person.
+  const { member: linkedMemberId } = use(searchParams)
   const {
     loading,
     isLeader,
-    months,
-    selectedMonthKey,
-    setSelectedMonthKey,
+    month,
+    hasPrevMonth,
+    hasNextMonth,
+    prevMonth,
+    nextMonth,
     getRowsForMonth,
     getServicesCountForMonth,
     getDailyAvailabilityForMember,
+    getScheduleForMember,
   } = useDepartmentReport(departmentId)
 
-  const selectedMonth = months.find((m) => m.key === selectedMonthKey) ?? null
-
-  const [searchText, setSearchText] = useState("")
+  const [search, setSearch] = useState("")
   const [sortMode, setSortMode] = useState<SortMode>("name")
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState(linkedMemberId ?? null)
+  const [open, setOpen] = useState(!!linkedMemberId)
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
 
-  const displayedRows = useMemo(() => {
-    if (!selectedMonth) return []
-    const rows = getRowsForMonth(selectedMonth.key)
-    const search = searchText.trim().toLowerCase()
-
-    const filtered = search ? rows.filter((row) => row.fullName.toLowerCase().includes(search)) : rows
-
-    const sorted = [...filtered]
-    if (sortMode === "scheduled") {
-      sorted.sort((a, b) => b.timesScheduled - a.timesScheduled || a.fullName.localeCompare(b.fullName))
-    } else if (sortMode === "available") {
-      sorted.sort((a, b) => b.timesAvailable - a.timesAvailable || a.fullName.localeCompare(b.fullName))
-    } else {
-      sorted.sort((a, b) => a.fullName.localeCompare(b.fullName))
-    }
-
-    return sorted
-  }, [selectedMonth, searchText, sortMode, getRowsForMonth])
-
-  const selectedMember = selectedMonth
-    ? displayedRows.find((row) => row.userId === selectedMemberId) ?? null
-    : null
-  const dailyAvailability = useMemo(
-    () =>
-      selectedMember && selectedMonth
-        ? getDailyAvailabilityForMember(selectedMember.userId, selectedMonth.key)
-        : [],
-    [selectedMember, selectedMonth, getDailyAvailabilityForMember]
-  )
-
-  const [daySearchText, setDaySearchText] = useState("")
-
-  const displayedDailyAvailability = useMemo(() => {
-    const search = normalizeSearch(daySearchText)
-    if (!search) return dailyAvailability
-
-    // A bare number means a day of the month, so "1" doesn't also match 10-19.
-    if (/^\d{1,2}$/.test(search)) {
-      return dailyAvailability.filter((item) => item.date.getDate() === Number(search))
-    }
-
-    return dailyAvailability.filter((item) =>
-      normalizeSearch(
-        [
-          format(item.date, "dd/MM"),
-          format(item.date, "d/M"),
-          format(item.date, "EEEE", { locale: ptBR }),
-          item.service.name,
-        ].join(" ")
-      ).includes(search)
-    )
-  }, [dailyAvailability, daySearchText])
-
-  const closeMember = () => {
-    setSelectedMemberId(null)
-    setDaySearchText("")
-  }
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
-      </div>
-    )
-  }
-
+  if (loading) return <Loading />
   if (!isLeader) {
-    return (
-      <div>
-        <div className="flex items-center border-b border-border bg-card px-4 py-4">
-          <button onClick={() => router.push(`/departments/${departmentId}`)} className="mr-4 rounded-lg bg-muted p-2">
-            <ArrowLeft className="size-5" />
-          </button>
-          <h1 className="text-xl font-bold">Relatório</h1>
-        </div>
-        <div className="flex flex-col items-center gap-2 p-10 text-center">
-          <ShieldAlert className="size-10 text-muted-foreground" />
-          <p className="font-semibold">Acesso restrito</p>
-          <p className="text-sm text-muted-foreground">
-            Somente líderes do departamento podem ver este relatório.
-          </p>
-        </div>
-      </div>
-    )
+    return <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Somente líderes da equipe podem ver o relatório.</p>
   }
+
+  const rows = getRowsForMonth(month.key)
+  const shown = rows
+    .filter((row) => normalizeSearch(row.fullName).includes(normalizeSearch(search)))
+    .sort((a, b) => sorters[sortMode](a, b) || a.fullName.localeCompare(b.fullName))
+  // The report of a department includes the ones inside it.
+  const hasManyTeams = new Set(rows.map((row) => row.departmentName)).size > 1
+  const servicesCount = getServicesCountForMonth(month.key)
+
+  const selected = rows.find((row) => row.memberId === selectedId)
+  const availability = selected ? getDailyAvailabilityForMember(selected.userId, month.key) : []
+  const schedule = selected ? getScheduleForMember(selected.memberId, month.key) : []
+  const days = availabilityDays(availability)
+  for (const { schedule_date } of schedule) {
+    const day = days.get(schedule_date)
+    if (day) days.set(schedule_date, { ...day, outlined: true, label: `${day.label}, escalado` })
+  }
+
+  const monthNav = (
+    <MonthNav
+      month={month.date}
+      hasPrev={hasPrevMonth}
+      hasNext={hasNextMonth}
+      onPrev={() => {
+        setSelectedDay(null)
+        prevMonth()
+      }}
+      onNext={() => {
+        setSelectedDay(null)
+        nextMonth()
+      }}
+    />
+  )
 
   return (
     <div>
-      <div className="flex items-center border-b border-border bg-card px-4 py-4">
-        <button
-          onClick={() => {
-            if (selectedMemberId) {
-              closeMember()
-            } else if (selectedMonth) {
-              setSelectedMonthKey(null)
-              closeMember()
-            } else {
-              router.push(`/departments/${departmentId}`)
-            }
-          }}
-          className="mr-4 rounded-lg bg-muted p-2"
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold">{selectedMember ? selectedMember.fullName : departmentName}</h1>
-          <p className="text-sm text-muted-foreground">
-            {selectedMember && selectedMonth ? (
-              <span className="capitalize">{format(selectedMonth.date, "MMMM yyyy", { locale: ptBR })}</span>
-            ) : selectedMonth ? (
-              "Relatório mensal"
-            ) : (
-              "Relatório · últimos 6 meses"
-            )}
-          </p>
-        </div>
+      {monthNav}
+      <p className="mt-1 mb-4 text-center text-sm text-muted-foreground">
+        {servicesCount === 1 ? "1 culto" : `${servicesCount} cultos`}
+      </p>
+      <Input aria-label="Buscar por nome" placeholder="Buscar por nome" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <div className={cn(pillRowClass, "mt-2 mb-3")}>
+        {SORT_OPTIONS.map(({ mode, label }) => (
+          <button key={mode} aria-pressed={sortMode === mode} className={pillClass(sortMode === mode)} onClick={() => setSortMode(mode)}>
+            {label}
+          </button>
+        ))}
       </div>
 
-      <div className="p-4">
-        {selectedMember && selectedMonth ? (
-          <div>
-            <p className="mb-4 text-sm text-muted-foreground">
-              {selectedMember.timesAvailable}/{selectedMember.servicesInMonth} disponível ·{" "}
-              {selectedMember.timesScheduled}/{selectedMember.servicesInMonth} escalado
-            </p>
-            <div className="mb-4 flex items-center gap-2 rounded-xl bg-muted p-3">
-              <Search className="size-5 text-muted-foreground" />
-              <input
-                value={daySearchText}
-                onChange={(e) => setDaySearchText(e.target.value)}
-                placeholder="Buscar por dia (ex: 15, 15/10, domingo)..."
-                className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+      {shown.length === 0 ? (
+        <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Ninguém com esse nome.</p>
+      ) : (
+        <List>
+          {shown.map((row) => (
+            <button
+              key={row.memberId}
+              className={pressableRowClass}
+              onClick={() => {
+                setSelectedId(row.memberId)
+                setSelectedDay(null)
+                setOpen(true)
+              }}
+            >
+              <MemberAvatar name={row.fullName} />
+              <RowContent
+                title={row.fullName}
+                detail={`${hasManyTeams ? `${row.departmentName}, podia` : "Podia"} em ${row.timesAvailable} de ${row.servicesInMonth}`}
               />
-            </div>
-            <div className="pb-4">
-              {displayedDailyAvailability.map((item) => (
-                <div
-                  key={item.key}
-                  className={cn(
-                    "mb-3 flex items-center rounded-xl border bg-card p-3 shadow-sm",
-                    item.isAvailable ? "border-border" : "border-destructive/30 bg-destructive/10"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "mr-4 flex size-14 flex-col items-center justify-center rounded-lg",
-                      item.isAvailable ? "bg-muted" : "bg-destructive/10"
-                    )}
-                  >
-                    <p
-                      className={cn(
-                        "text-xs font-bold uppercase",
-                        item.isAvailable ? "text-muted-foreground" : "text-destructive"
-                      )}
-                    >
-                      {format(item.date, "EEE", { locale: ptBR })}
-                    </p>
-                    <p className={cn("text-xl font-bold", !item.isAvailable && "text-destructive")}>
-                      {format(item.date, "dd")}
-                    </p>
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-base font-semibold">{item.service.name}</p>
-                    <p
-                      className={cn(
-                        "text-xs font-medium",
-                        item.isAvailable ? "text-success" : "text-destructive"
-                      )}
-                    >
-                      {item.isAvailable ? "Disponível" : "Indisponível"}
-                    </p>
-                  </div>
-                </div>
-              ))}
-              {dailyAvailability.length === 0 ? (
-                <p className="mt-4 text-center text-muted-foreground">Nenhum evento neste mês.</p>
-              ) : (
-                displayedDailyAvailability.length === 0 && (
-                  <p className="mt-4 text-center text-muted-foreground">Nenhum dia encontrado.</p>
-                )
-              )}
-            </div>
+              <span className="shrink-0 text-right">
+                <span className="block text-xl leading-tight font-bold">{row.timesScheduled}</span>
+                <span className="block text-[13px] text-muted-foreground">{row.timesScheduled === 1 ? "escala" : "escalas"}</span>
+              </span>
+            </button>
+          ))}
+        </List>
+      )}
+
+      <Dialog open={open && !!selected} onOpenChange={setOpen}>
+        <DialogContent>
+          <div>
+            <DialogTitle>{selected?.fullName}</DialogTitle>
+            <DialogDescription className="mt-1">{selected?.departmentName}</DialogDescription>
           </div>
-        ) : !selectedMonth ? (
-          <div className="flex flex-col gap-3">
-            {months.map((month) => (
-              <button
-                key={month.key}
-                onClick={() => setSelectedMonthKey(month.key)}
-                className="flex items-center justify-between rounded-xl border border-border bg-card p-4 text-left shadow-sm"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-primary/10">
-                    <CalendarClock className="size-5 text-primary" />
-                  </div>
-                  <p className="font-semibold capitalize">{format(month.date, "MMMM yyyy", { locale: ptBR })}</p>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {getServicesCountForMonth(month.key)} culto(s)
-                </p>
-              </button>
+          {monthNav}
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { value: selected?.timesScheduled, label: "escalado" },
+              { value: selected?.timesAvailable, label: "disponível" },
+            ].map(({ value, label }) => (
+              <p key={label} className="rounded-2xl bg-card p-4 text-muted-foreground">
+                <span className="block text-2xl font-bold text-foreground">{value}</span>
+                de {servicesCount} cultos {label}
+              </p>
             ))}
           </div>
-        ) : (
-          <div>
-            <p className="mb-4 text-sm text-muted-foreground">
-              {getServicesCountForMonth(selectedMonth.key)} culto(s) em{" "}
-              <span className="capitalize">{format(selectedMonth.date, "MMMM yyyy", { locale: ptBR })}</span>
-            </p>
-
-            <div className="mb-4 flex items-center gap-2 rounded-xl bg-muted p-3">
-              <Search className="size-5 text-muted-foreground" />
-              <input
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder="Buscar voluntário por nome..."
-                className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-
-            <div className="mb-4 flex gap-2">
-              {SORT_OPTIONS.map((option) => (
-                <button
-                  key={option.mode}
-                  onClick={() => setSortMode(option.mode)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                    sortMode === option.mode
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-
-            {displayedRows.length === 0 ? (
-              <div className="flex flex-col items-center rounded-xl border border-border bg-card p-6">
-                <p className="text-muted-foreground">Nenhum voluntário encontrado</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/50 text-left">
-                      <th className="p-3 font-semibold">Voluntário</th>
-                      <th className="p-3 font-semibold">Departamento</th>
-                      <th className="p-3 text-center font-semibold">Disponível</th>
-                      <th className="p-3 text-center font-semibold">Escalado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {displayedRows.map((row, index, arr) => (
-                      <tr
-                        key={row.memberId}
-                        onClick={() => setSelectedMemberId(row.userId)}
-                        className={cn(
-                          "cursor-pointer hover:bg-muted/40",
-                          index !== arr.length - 1 && "border-b border-border"
-                        )}
-                      >
-                        <td className="p-3 font-medium">{row.fullName}</td>
-                        <td className="p-3 text-muted-foreground">{row.departmentName}</td>
-                        <td className="p-3 text-center">
-                          {row.timesAvailable}/{row.servicesInMonth}
-                        </td>
-                        <td className="p-3 text-center">
-                          {row.timesScheduled}/{row.servicesInMonth}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <div className="rounded-3xl bg-card p-4">
+            <MonthCalendar month={month.date} days={days} onSelect={setSelectedDay} />
+            <AvailabilityLegend>
+              <span className="rounded-full px-2.5 py-0.5 text-[13px] font-semibold ring-2 ring-link ring-inset">Escalado</span>
+            </AvailabilityLegend>
           </div>
-        )}
-      </div>
+          {selectedDay ? (
+            <div>
+              <p className="mb-2 text-base font-bold first-letter:uppercase">
+                {format(parseISO(selectedDay), "EEEE, d 'de' MMMM", { locale: ptBR })}
+              </p>
+              <List>
+                {availability
+                  .filter((item) => item.dateStr === selectedDay)
+                  .map((item) => (
+                    <div key={item.key} className={cn(rowClass, "flex-wrap")}>
+                      <RowContent title={item.service.name} />
+                      {schedule
+                        .filter((entry) => entry.schedule_date === selectedDay && entry.service_day_id === item.service.id)
+                        .map((entry, index) => (
+                          <Tag key={index} tone="link">{entry.department_functions?.name ?? "Escalado"}</Tag>
+                        ))}
+                      <Tag tone={item.isAvailable ? "success" : "destructive"}>{item.isAvailable ? "Podia" : "Não podia"}</Tag>
+                    </div>
+                  ))}
+              </List>
+            </div>
+          ) : (
+            <p className="text-center text-muted-foreground">Toque em um dia para ver cada culto.</p>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

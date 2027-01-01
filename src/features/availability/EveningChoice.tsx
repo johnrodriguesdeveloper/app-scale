@@ -31,10 +31,10 @@ export function EveningChoice({ label, hours, value, disabled, partialNotice, on
               disabled={disabled}
               onClick={() => !selected && onChange(answer)}
               className={cn(
-                "min-h-11 rounded-xl border px-2 py-2 text-xs font-semibold disabled:opacity-50",
+                "min-h-11 rounded-xl px-2 py-2 text-sm font-semibold transition-colors disabled:opacity-50",
                 selected
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-muted text-muted-foreground"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-foreground"
               )}
             >
               {text}
@@ -43,7 +43,7 @@ export function EveningChoice({ label, hours, value, disabled, partialNotice, on
         })}
       </div>
       {value.some(Boolean) && !value.every(Boolean) && (
-        <p className="mt-2 text-xs font-medium text-warning">{partialNotice}</p>
+        <p className="mt-2 text-sm font-medium text-warning">{partialNotice}</p>
       )}
     </div>
   )

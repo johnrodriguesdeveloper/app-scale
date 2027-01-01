@@ -13,9 +13,10 @@ interface EditFunctionModalProps {
   func: DepartmentFunction | null
   onClose: () => void
   onSave: (functionId: string, form: FormData) => Promise<void>
+  onDelete: (func: DepartmentFunction) => void
 }
 
-export function EditFunctionModal({ visible, func, onClose, onSave }: EditFunctionModalProps) {
+export function EditFunctionModal({ visible, func, onClose, onSave, onDelete }: EditFunctionModalProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
@@ -49,12 +50,10 @@ export function EditFunctionModal({ visible, func, onClose, onSave }: EditFuncti
             <Textarea id="function-description" name="description" defaultValue={func?.description ?? ""} disabled={saving} />
           </div>
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancelar</Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Salvando..." : "Salvar alterações"}
-            </Button>
-          </div>
+          <Button type="submit" size="lg" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
+          <Button type="button" size="lg" variant="destructive" disabled={saving} onClick={() => func && onDelete(func)}>
+            Excluir função
+          </Button>
         </form>
       </DialogContent>
     </Dialog>

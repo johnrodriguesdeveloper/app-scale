@@ -5,70 +5,55 @@
 
 :root {
   --radius: 0.75rem;
-
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-
-  --primary: oklch(0.546 0.245 262.881);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-
-  --secondary: oklch(0.585 0.233 277.117);
-  --secondary-foreground: oklch(0.97 0.014 254.604);
-
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.97 0.014 254.604);
-
-  --success: oklch(0.627 0.194 149.214);
-  --warning: oklch(0.666 0.179 58.318);
-
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.546 0.245 262.881);
+  --background: #eef2fd;
+  --foreground: #14161b;
+  --card: #ffffff;
+  --card-foreground: #14161b;
+  --popover: #eef2fd;
+  --popover-foreground: #14161b;
+  --primary: #2457e6;
+  --primary-foreground: #ffffff;
+  --link: #1d4ed8;
+  --secondary: #dfe6f8;
+  --secondary-foreground: #14161b;
+  --muted: #dfe6f8;
+  --muted-foreground: #525866;
+  --accent: #dfe6f8;
+  --accent-foreground: #14161b;
+  --destructive: #c0262d;
+  --destructive-foreground: #ffffff;
+  --success: #157f3c;
+  --warning: #8f4d00;
+  --warning-soft: #ffedcf;
+  --border: #d9e1f5;
+  --input: #c6d1ec;
+  --ring: #2457e6;
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-
-  --primary: oklch(0.623 0.214 259.815);
-  --primary-foreground: oklch(0.985 0 0);
-
-  --secondary: oklch(0.585 0.233 277.117);
-  --secondary-foreground: oklch(0.985 0 0);
-
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-
-  --success: oklch(0.696 0.17 149.214);
-  --warning: oklch(0.769 0.188 70.08);
-
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 18%);
-  --ring: oklch(0.623 0.214 259.815);
+  --background: #0a0e1c;
+  --foreground: #f4f5f7;
+  --card: #141a2e;
+  --card-foreground: #f4f5f7;
+  --popover: #0d1222;
+  --popover-foreground: #f4f5f7;
+  --primary: #2f6bf0;
+  --primary-foreground: #ffffff;
+  --link: #8fb5ff;
+  --secondary: #212a45;
+  --secondary-foreground: #f4f5f7;
+  --muted: #212a45;
+  --muted-foreground: #a3a8b4;
+  --accent: #212a45;
+  --accent-foreground: #f4f5f7;
+  --destructive: #ff9a9a;
+  --destructive-foreground: #0a0e1c;
+  --success: #62d58a;
+  --warning: #ffc163;
+  --warning-soft: #33290f;
+  --border: #232c48;
+  --input: #2c3758;
+  --ring: #8fb5ff;
 }
 
 @theme inline {
@@ -89,6 +74,9 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
+  /* Blue for text and icons; the button blue is too dark to read on dark cards. */
+  --color-link: var(--link);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
 
@@ -103,6 +91,7 @@
 
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
 
   --color-border: var(--border);
   --color-input: var(--input);

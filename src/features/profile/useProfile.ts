@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { fetchContacts } from "@/lib/contacts"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
@@ -30,7 +29,6 @@ async function fetchProfile(supabase: ReturnType<typeof createClient>): Promise<
 }
 
 export function useProfile() {
-  const router = useRouter()
   const supabase = createClient()
   const queryClient = useQueryClient()
 
@@ -173,12 +171,6 @@ export function useProfile() {
     },
   })
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-    router.replace("/login")
-    router.refresh()
-  }
-
   return {
     profile,
     loading,
@@ -195,7 +187,6 @@ export function useProfile() {
     handlePhoneChange,
     handleSaveProfile: () => saveMutation.mutateAsync(),
     handleAvatarChange: (file: File) => uploadAvatarMutation.mutateAsync(file),
-    handleLogout,
     closeModal,
   }
 }

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
 
 const nextConfig: NextConfig = {
+  // Settings became part of the profile.
+  redirects: async () => [{ source: "/settings", destination: "/profile", permanent: false }],
   images: {
     remotePatterns: [
       {
