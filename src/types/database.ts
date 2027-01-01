@@ -740,23 +740,6 @@ export type Database = {
       }
       can_search_plates: { Args: never; Returns: boolean }
       delete_visitor_vehicle: { Args: { p_id: string }; Returns: undefined }
-      get_available_members_by_function: {
-        Args: {
-          p_date: string
-          p_department_id: string
-          p_function_id: string
-          p_organization_id: string
-        }
-        Returns: {
-          avatar_url: string
-          email: string
-          full_name: string
-          function_id: string
-          function_name: string
-          is_available: boolean
-          user_id: string
-        }[]
-      }
       is_admin: { Args: never; Returns: boolean }
       is_department_leader_or_ancestor: {
         Args: { p_department_id: string; p_user_id?: string }
