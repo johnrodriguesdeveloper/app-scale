@@ -23,7 +23,7 @@ export default function CreateDepartmentPage() {
   } = useCreateDepartment()
 
   return (
-    <Page title="Nova equipe" back="/departments">
+    <Page title="Novo departamento" back="/departments">
       <form
         className="flex flex-col gap-4 rounded-lg bg-card p-4"
         onSubmit={(e) => {
@@ -32,7 +32,7 @@ export default function CreateDepartmentPage() {
         }}
       >
         <div>
-          <Label className="mb-2">Nome da equipe</Label>
+          <Label className="mb-2">Nome do departamento</Label>
           <Input
             placeholder="Ex: Louvor, Diáconos..."
             value={name}
@@ -78,7 +78,7 @@ export default function CreateDepartmentPage() {
           ) : (
             <>
               <Save className="size-5" />
-              Criar equipe
+              Criar departamento
             </>
           )}
         </Button>

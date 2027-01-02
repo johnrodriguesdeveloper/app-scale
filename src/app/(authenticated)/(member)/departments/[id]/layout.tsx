@@ -59,7 +59,7 @@ export default function DepartmentLayout({ params, children }: { params: Promise
     return (
       <div className="p-10 text-center text-muted-foreground">
         <BackLink href="/departments" />
-        <p>Equipe não encontrada.</p>
+        <p>Departamento não encontrado.</p>
       </div>
     )
   }
@@ -78,7 +78,7 @@ export default function DepartmentLayout({ params, children }: { params: Promise
           )}
         </div>
       </header>
-      <nav aria-label="Partes da equipe" className={`${pillRowClass} mt-4 mb-5`}>
+      <nav aria-label="Partes do departamento" className={`${pillRowClass} mt-4 mb-5`}>
         {tabs.map((tab) => (
           <Link
             key={tab.label}

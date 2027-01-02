@@ -122,7 +122,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
       ) : !column ? (
         <p className="py-10 text-center text-muted-foreground">Nenhum culto neste mês.</p>
       ) : functions.length === 0 ? (
-        <p className="py-10 text-center text-muted-foreground">Esta equipe ainda não tem funções para escalar.</p>
+        <p className="py-10 text-center text-muted-foreground">Este departamento ainda não tem funções para escalar.</p>
       ) : (
         <>
           <div className={cn(pillRowClass, "mt-3")}>

@@ -138,7 +138,7 @@ export default async function HomePage() {
             />
           ))}
           {profile && !profile.avatar_url && (
-            <LinkRow href="/profile" icon={Camera} title="Coloque sua foto" detail="Assim a equipe reconhece você com mais facilidade" />
+            <LinkRow href="/profile" icon={Camera} title="Coloque sua foto" detail="Assim o departamento reconhece você com mais facilidade" />
           )}
           <NotificationShortcut isLeader={!!leads?.length} />
         </List>

@@ -98,7 +98,7 @@ export function MemberDialog({
               <Button asChild size="lg" variant="secondary">
                 <Link href={reportHref}><CalendarClock /> Disponibilidade e escalas</Link>
               </Button>
-              <Button size="lg" variant="destructive" onClick={onRemove}><UserMinus /> Remover da equipe</Button>
+              <Button size="lg" variant="destructive" onClick={onRemove}><UserMinus /> Remover do departamento</Button>
             </>
           )}
         </div>

@@ -1,12 +1,13 @@
 "use client"
 
 import { use, useState } from "react"
-import { Folder, Pencil, Plus, Shield } from "lucide-react"
+import { Pencil, Plus, Shield } from "lucide-react"
 import { Loading } from "@/components/loading"
 import { MoreMenu } from "@/components/more-menu"
 import { ConfirmModal, EditFunctionModal, PromptModal } from "@/components/on-demand-modals"
 import { LinkRow, List, pressableRowClass, rowClass, RowContent, SectionTitle } from "@/components/page"
 import { Button } from "@/components/ui/button"
+import { getDepartmentIcon } from "@/features/departments/departmentIcon"
 import { useDepartmentDetails } from "@/features/departments/useDepartmentDetails"
 import type { DepartmentFunction } from "@/types/department"
 
@@ -29,7 +30,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
     createSubDepartment,
   } = useDepartmentDetails(id)
 
-  const [creating, setCreating] = useState<"function" | "team">("function")
+  const [creating, setCreating] = useState<"function" | "department">("function")
   const [showCreate, setShowCreate] = useState(false)
   const [newName, setNewName] = useState("")
   const [saving, setSaving] = useState(false)
@@ -41,7 +42,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
   const [showConfirm, setShowConfirm] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
-  const openCreate = (kind: "function" | "team") => {
+  const openCreate = (kind: "function" | "department") => {
     setCreating(kind)
     setNewName("")
     setShowCreate(true)
@@ -85,15 +86,15 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
       {(subDepartments.length > 0 || isAdmin) && (
         <>
           <SectionTitle
-            action={isAdmin && <Button size="sm" variant="secondary" onClick={() => openCreate("team")}><Plus /> Nova</Button>}
+            action={isAdmin && <Button size="sm" variant="secondary" onClick={() => openCreate("department")}><Plus /> Novo</Button>}
           >
-            Equipes dentro desta
+            Departamentos dentro deste
           </SectionTitle>
           {subDepartments.length > 0 ? (
             <List>
               {subDepartments.map((child) => (
                 <div key={child.id} className="flex items-center">
-                  <LinkRow href={`/departments/${child.id}/roster`} icon={Folder} title={child.name} detail={child.description} />
+                  <LinkRow href={`/departments/${child.id}/roster`} icon={getDepartmentIcon(child.name)} title={child.name} detail={child.description} />
                   {isMaster && (
                     <MoreMenu
                       label={`Opções de ${child.name}`}
@@ -104,7 +105,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
               ))}
             </List>
           ) : (
-            <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Nenhuma equipe dentro desta.</p>
+            <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Nenhum departamento dentro deste.</p>
           )}
         </>
       )}
@@ -173,7 +174,7 @@ export default function DepartmentDetailPage({ params }: { params: Promise<{ id:
 
       <PromptModal
         visible={showCreate}
-        title={creating === "function" ? "Nova função" : "Nova equipe"}
+        title={creating === "function" ? "Nova função" : "Novo departamento"}
         label="Nome"
         placeholder={creating === "function" ? "Ex: Guitarrista, Professor..." : "Ex: Infantil, Louvor..."}
         value={newName}

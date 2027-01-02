@@ -169,8 +169,8 @@ export default function MemberListPage({ params }: { params: Promise<{ id: strin
           const memberId = selected!.id
           setShowMember(false)
           requestConfirmation(
-            "Remover da equipe",
-            `Remover ${selected!.profiles.full_name}? Todas as escalas dessa pessoa nesta equipe serão apagadas.`,
+            "Remover do departamento",
+            `Remover ${selected!.profiles.full_name}? Todas as escalas dessa pessoa neste departamento serão apagadas.`,
             () => removeMember(memberId)
           )
         }}

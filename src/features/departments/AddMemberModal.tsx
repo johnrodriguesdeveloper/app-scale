@@ -79,7 +79,7 @@ export function AddMemberModal({
     <Dialog open={visible} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex h-[70vh] max-h-[600px] flex-col sm:max-w-md">
         <DialogTitle>
-          {mode === "add_member" ? (step === 1 ? "Incluir na equipe" : "Escolher funções") : "Incluir funções"}
+          {mode === "add_member" ? (step === 1 ? "Incluir no departamento" : "Escolher funções") : "Incluir funções"}
         </DialogTitle>
 
         {errorMsg ? (

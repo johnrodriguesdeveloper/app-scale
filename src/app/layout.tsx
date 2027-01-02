@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Escala Verbo",
-  description: "Gestão de escalas e disponibilidade da equipe",
+  description: "Gestão de escalas e disponibilidade dos departamentos",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

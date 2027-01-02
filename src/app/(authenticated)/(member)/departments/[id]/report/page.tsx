@@ -60,7 +60,7 @@ export default function DepartmentReportPage({
 
   if (loading) return <Loading />
   if (!isLeader) {
-    return <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Somente líderes da equipe podem ver o relatório.</p>
+    return <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">Somente líderes do departamento podem ver o relatório.</p>
   }
 
   const rows = getRowsForMonth(month.key)

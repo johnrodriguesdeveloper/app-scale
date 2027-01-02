@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Escala Verbo",
     short_name: "Escala Verbo",
-    description: "Gestão de escalas e disponibilidade da equipe",
+    description: "Gestão de escalas e disponibilidade dos departamentos",
     start_url: "/",
     display: "standalone",
     background_color: "#0a0e1c",

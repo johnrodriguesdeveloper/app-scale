@@ -1,13 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Plus, Users } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Loading } from "@/components/loading"
 import { MemberLink as Link } from "@/components/nav/member-link"
 import { MoreMenu } from "@/components/more-menu"
 import { ConfirmModal } from "@/components/on-demand-modals"
 import { LinkRow, List, Page, Tag } from "@/components/page"
 import { Button } from "@/components/ui/button"
+import { getDepartmentIcon } from "@/features/departments/departmentIcon"
 import { useDepartments } from "@/features/departments/useDepartments"
 
 export default function DepartmentsPage() {
@@ -29,12 +30,12 @@ export default function DepartmentsPage() {
 
   return (
     <Page
-      title="Equipes"
+      title="Departamentos"
       subtitle={loading || isAdmin ? undefined : `Você participa de ${departments.length}`}
       action={
         isMaster && (
           <Button asChild>
-            <Link href="/create-department"><Plus /> Nova</Link>
+            <Link href="/create-department"><Plus /> Novo</Link>
           </Button>
         )
       }
@@ -43,7 +44,7 @@ export default function DepartmentsPage() {
         <Loading />
       ) : departments.length === 0 ? (
         <p className="rounded-lg bg-card p-6 text-center text-muted-foreground">
-          {isAdmin ? "Nenhuma equipe encontrada." : "Você não participa de nenhuma equipe."}
+          {isAdmin ? "Nenhum departamento encontrado." : "Você não participa de nenhum departamento."}
         </p>
       ) : (
         <List>
@@ -53,7 +54,7 @@ export default function DepartmentsPage() {
                 href={getHref(dept.id)}
                 onPointerEnter={() => setSelected(dept.id)}
                 onFocus={() => setSelected(dept.id)}
-                icon={Users}
+                icon={getDepartmentIcon(dept.name)}
                 title={dept.name}
                 detail={dept.description}
               >
@@ -72,8 +73,8 @@ export default function DepartmentsPage() {
 
       <ConfirmModal
         visible={removing.visible}
-        title="Excluir equipe"
-        message={`Excluir '${removing.name}'? Isso apaga os membros e as escalas dela.`}
+        title="Excluir departamento"
+        message={`Excluir '${removing.name}'? Isso apaga os membros e as escalas dele.`}
         isDestructive
         loading={deleting}
         onConfirm={executeDelete}
