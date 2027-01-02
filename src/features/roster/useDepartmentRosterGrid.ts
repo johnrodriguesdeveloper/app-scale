@@ -256,6 +256,9 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
   const getServiceIds = (serviceId: string) =>
     isDoubleShift(serviceId) ? eveningServices.map((s) => s.id) : [serviceId]
 
+  const getDoubleShiftHours = (serviceId: string) =>
+    isDoubleShift(serviceId) ? eveningServices.map((s) => s.hour) : []
+
   const getCellEntries = (functionId: string, dateStr: string, serviceId: string) =>
     getServiceIds(serviceId).flatMap(
       (id) =>
@@ -403,7 +406,8 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     selectedCell,
     setSelectedCell,
     isSelectedCellFilled: selectedEntries.length > 0,
-    doubleShiftHours: selectedCell && isDoubleShift(selectedCell.serviceId) ? eveningServices.map((s) => s.hour) : [],
+    doubleShiftHours: selectedCell ? getDoubleShiftHours(selectedCell.serviceId) : [],
+    getDoubleShiftHours,
     saving: addMemberMutation.isPending || removeDirectlyMutation.isPending,
     prevMonth,
     nextMonth,

@@ -23,4 +23,5 @@ export const ConfirmModal = onDemand(() => import("./ConfirmModal").then((m) => 
 export const PromptModal = onDemand(() => import("./PromptModal").then((m) => m.PromptModal))
 export const AddMemberModal = onDemand(() => import("@/features/departments/AddMemberModal").then((m) => m.AddMemberModal))
 export const EditFunctionModal = onDemand(() => import("@/features/departments/EditFunctionModal").then((m) => m.EditFunctionModal))
+export const RosterPdfModal = onDemand(() => import("@/features/roster/RosterPdfModal").then((m) => m.RosterPdfModal))
 export const ScheduleFormModal = onDemand(() => import("@/features/settings/ScheduleFormModal").then((m) => m.ScheduleFormModal))

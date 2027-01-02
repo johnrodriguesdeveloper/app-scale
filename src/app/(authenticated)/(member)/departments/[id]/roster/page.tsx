@@ -3,13 +3,16 @@
 import { use, useEffect, useRef, useState } from "react"
 import { format, isSameMonth } from "date-fns"
 import { ptBR } from "date-fns/locale"
+import { FileText } from "lucide-react"
 import { Loading } from "@/components/loading"
 import { MemberAvatar } from "@/components/MemberAvatar"
+import { RosterPdfModal } from "@/components/on-demand-modals"
 import { List, MonthNav, pillClass, pillRowClass, pressableRowClass, RowContent } from "@/components/page"
 import { TeamSlots } from "@/components/team-slots"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
+import { useDepartmentDetails } from "@/features/departments/useDepartmentDetails"
 import { useDepartmentRosterGrid } from "@/features/roster/useDepartmentRosterGrid"
 import { normalizeSearch } from "@/lib/search"
 import { shortServiceName } from "@/lib/service-name"
@@ -35,6 +38,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     setSelectedCell,
     isSelectedCellFilled,
     doubleShiftHours,
+    getDoubleShiftHours,
     saving,
     prevMonth,
     nextMonth,
@@ -44,6 +48,9 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     handleAddMember,
     handleRemoveDirectly,
   } = useDepartmentRosterGrid(departmentId)
+
+  const { department } = useDepartmentDetails(departmentId)
+  const [showPdf, setShowPdf] = useState(false)
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [onlyOpen, setOnlyOpen] = useState(false)
@@ -88,6 +95,17 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
         }
       })
     : []
+
+  // The same cells as on the screen, for every service of the month.
+  const pdfCards = gridColumns.map((col) => ({
+    date: col.date,
+    serviceId: col.service.id,
+    service: getDoubleShiftHours(col.service.id).join(" e ") || shortServiceName(col.service.name),
+    people: functions.flatMap((func) => {
+      const { name } = getCell(func.id, col.dateStr, col.service.id)
+      return name ? { role: func.name, name } : []
+    }),
+  }))
 
   const available = getFilteredMembers()
     .map((member) => ({ ...member, name: member.profiles?.full_name || "Sem nome", times: getTimesScheduled(member.id) }))
@@ -150,6 +168,25 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
           <TeamSlots
             compact={compact}
             slots={compact && onlyOpen && open > 0 ? slots.filter((slot) => !slot.name || slot.incomplete) : slots}
+          />
+        </>
+      )}
+
+      {canEdit && functions.length > 0 && (
+        <>
+          <Button variant="secondary" size="lg" className="mt-5 w-full" onClick={() => setShowPdf(true)}>
+            <FileText /> Escala em PDF
+          </Button>
+          <RosterPdfModal
+            visible={showPdf}
+            department={department?.name ?? ""}
+            month={currentMonth}
+            onPrev={prevMonth}
+            onNext={nextMonth}
+            loading={loading}
+            cards={pdfCards}
+            open={gridColumns.reduce((sum, col) => sum + countOpen(col), 0)}
+            onClose={() => setShowPdf(false)}
           />
         </>
       )}
