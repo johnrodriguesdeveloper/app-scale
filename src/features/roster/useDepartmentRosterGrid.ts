@@ -273,6 +273,7 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     const sameMember = entries.every((e) => e.member_id === entries[0].member_id)
     return {
       isComplete,
+      memberIds: entries.flatMap((e) => e.member_id ?? []),
       isMe: entries.some((e) => e.user_id && e.user_id === structure?.userId),
       name:
         sameMember && isComplete
@@ -284,8 +285,9 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     }
   }
 
-  /** Services the member has this month in this department. Each evening service counts, as in the report. */
-  const getTimesScheduled = (memberId: string) => rosterEntries.filter((e) => e.member_id === memberId).length
+  /** The date of each service the member has this month in this department. Each evening service counts, as in the report. */
+  const getScheduledDates = (memberId: string) =>
+    rosterEntries.filter((e) => e.member_id === memberId).map((e) => e.schedule_date).sort()
 
   const selectedServiceIds = selectedCell ? getServiceIds(selectedCell.serviceId) : []
   const selectedEntries = selectedCell
@@ -412,7 +414,7 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     prevMonth,
     nextMonth,
     getCell,
-    getTimesScheduled,
+    getScheduledDates,
     getFilteredMembers,
     handleAddMember: (memberDbId: string) => addMemberMutation.mutateAsync(memberDbId),
     handleRemoveDirectly: () => removeDirectlyMutation.mutateAsync(),

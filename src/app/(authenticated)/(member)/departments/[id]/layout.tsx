@@ -8,6 +8,7 @@ import { BackLink, pillClass, pillRowClass } from "@/components/page"
 import { useDepartmentDetails } from "@/features/departments/useDepartmentDetails"
 import { preloadWhenIdle } from "@/lib/preload"
 import { createClient } from "@/lib/supabase/client"
+import { cn } from "@/lib/utils"
 
 // The department whose coordinators search plates, as in the database rule.
 const PLATES_DEPARTMENT = "Diaconato"
@@ -68,7 +69,7 @@ export default function DepartmentLayout({ params, children }: { params: Promise
   const current = tabs.some((tab) => tab.segment === segment) ? segment : null
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-3 pb-10 md:pt-6">
+    <div className={cn("mx-auto w-full max-w-2xl px-4 pt-3 pb-10 md:pt-6", segment === "roster" && "lg:max-w-none lg:px-6")}>
       <header className="flex min-h-11 items-center gap-3">
         <BackLink href={department?.parent_id ? `/departments/${department.parent_id}` : "/departments"} />
         <div className="min-w-0 flex-1">

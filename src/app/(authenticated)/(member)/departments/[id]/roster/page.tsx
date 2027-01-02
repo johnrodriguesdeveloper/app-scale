@@ -1,6 +1,6 @@
 "use client"
 
-import { use, useEffect, useRef, useState } from "react"
+import { use, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { format, isSameMonth } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { FileText } from "lucide-react"
@@ -13,14 +13,24 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { useDepartmentDetails } from "@/features/departments/useDepartmentDetails"
+import { RosterMonthTable } from "@/features/roster/RosterMonthTable"
 import { useDepartmentRosterGrid } from "@/features/roster/useDepartmentRosterGrid"
 import { normalizeSearch } from "@/lib/search"
 import { shortServiceName } from "@/lib/service-name"
 import { cn } from "@/lib/utils"
+import type { DepartmentFunction } from "@/types/department"
 import type { GridColumn } from "@/types/department-roster"
 
 // From here on the side panel gets a search field.
 const SEARCH_FROM = 9
+
+// Wide enough to show the whole month at once. Matches the lg breakpoint.
+const WIDE_SCREEN = "(min-width: 64rem)"
+const subscribeToWidth = (onChange: () => void) => {
+  const query = window.matchMedia(WIDE_SCREEN)
+  query.addEventListener("change", onChange)
+  return () => query.removeEventListener("change", onChange)
+}
 
 const columnKey = (column: GridColumn) => `${column.dateStr} ${column.service.id}`
 
@@ -43,13 +53,14 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     prevMonth,
     nextMonth,
     getCell,
-    getTimesScheduled,
+    getScheduledDates,
     getFilteredMembers,
     handleAddMember,
     handleRemoveDirectly,
   } = useDepartmentRosterGrid(departmentId)
 
   const { department } = useDepartmentDetails(departmentId)
+  const isWide = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(WIDE_SCREEN).matches, () => false)
   const [showPdf, setShowPdf] = useState(false)
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -75,6 +86,15 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
   const filled = functions.length - open
   const compact = functions.length > 8
 
+  const getServiceLabel = (col: GridColumn) =>
+    getDoubleShiftHours(col.service.id).join(" e ") || shortServiceName(col.service.name)
+
+  const choose = (func: DepartmentFunction, col: GridColumn) => {
+    setSelectedCell({ functionId: func.id, functionName: func.name, serviceId: col.service.id, date: col.date })
+    setSearch("")
+    setShowMemberSelect(true)
+  }
+
   const slots = column
     ? functions.map((func) => {
         const cell = getCell(func.id, column.dateStr, column.service.id)
@@ -86,11 +106,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
           incomplete: !!cell.name && !cell.isComplete,
           ...(canEdit && {
             action: "choose" as const,
-            onSelect: () => {
-              setSelectedCell({ functionId: func.id, functionName: func.name, serviceId: column.service.id, date: column.date })
-              setSearch("")
-              setShowMemberSelect(true)
-            },
+            onSelect: () => choose(func, column),
           }),
         }
       })
@@ -100,22 +116,34 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
   const pdfCards = gridColumns.map((col) => ({
     date: col.date,
     serviceId: col.service.id,
-    service: getDoubleShiftHours(col.service.id).join(" e ") || shortServiceName(col.service.name),
+    service: getServiceLabel(col),
     people: functions.flatMap((func) => {
       const { name } = getCell(func.id, col.dateStr, col.service.id)
       return name ? { role: func.name, name } : []
     }),
   }))
 
+  const monthName = format(currentMonth, "MMMM", { locale: ptBR })
+  const describeMember = (memberId: string) => {
+    const dates = getScheduledDates(memberId)
+    if (dates.length === 0) return `Ainda sem escala em ${monthName}`
+    const days = [...new Set(dates)].map((date) => String(Number(date.slice(8))))
+    const last = days.pop()
+    return `${dates.length === 1 ? "1 culto" : `${dates.length} cultos`} em ${monthName}, ${
+      days.length ? `dias ${days.join(", ")} e ${last}` : `dia ${last}`
+    }`
+  }
+
   const available = getFilteredMembers()
-    .map((member) => ({ ...member, name: member.profiles?.full_name || "Sem nome", times: getTimesScheduled(member.id) }))
+    .map((member) => ({ ...member, name: member.profiles?.full_name || "Sem nome", times: getScheduledDates(member.id).length }))
     .sort((a, b) => a.times - b.times || a.name.localeCompare(b.name))
   const shownMembers = available.filter((member) => normalizeSearch(member.name).includes(normalizeSearch(search)))
-  const monthName = format(currentMonth, "MMMM", { locale: ptBR })
 
   return (
     <>
-      <MonthNav month={currentMonth} onPrev={prevMonth} onNext={nextMonth} />
+      <div className="lg:mx-auto lg:max-w-sm">
+        <MonthNav month={currentMonth} onPrev={prevMonth} onNext={nextMonth} />
+      </div>
 
       {loading ? (
         <Loading />
@@ -123,6 +151,22 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
         <p className="py-10 text-center text-muted-foreground">Nenhum culto neste mês.</p>
       ) : functions.length === 0 ? (
         <p className="py-10 text-center text-muted-foreground">Este departamento ainda não tem funções para escalar.</p>
+      ) : isWide ? (
+        <RosterMonthTable
+          describeMember={describeMember}
+          rows={gridColumns.map((col) => ({
+            key: columnKey(col),
+            date: col.date,
+            service: getServiceLabel(col),
+            open: countOpen(col),
+            cells: functions.map((func) => ({
+              functionId: func.id,
+              functionName: func.name,
+              ...getCell(func.id, col.dateStr, col.service.id),
+              onSelect: canEdit ? () => choose(func, col) : undefined,
+            })),
+          }))}
+        />
       ) : (
         <>
           <div className={cn(pillRowClass, "mt-3")}>
@@ -174,7 +218,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
 
       {canEdit && functions.length > 0 && (
         <>
-          <Button variant="secondary" size="lg" className="mt-5 w-full" onClick={() => setShowPdf(true)}>
+          <Button variant="secondary" size="lg" className="mt-5 w-full lg:mx-auto lg:flex lg:max-w-sm" onClick={() => setShowPdf(true)}>
             <FileText /> Escala em PDF
           </Button>
           <RosterPdfModal
@@ -234,11 +278,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
                     <MemberAvatar avatarUrl={member.profiles?.avatar_url} name={member.name} />
                     <RowContent
                       title={member.name}
-                      detail={
-                        member.times
-                          ? `${member.times === 1 ? "1 culto" : `${member.times} cultos`} em ${monthName}`
-                          : `Ainda sem escala em ${monthName}`
-                      }
+                      detail={describeMember(member.id)}
                     />
                   </button>
                 ))}
