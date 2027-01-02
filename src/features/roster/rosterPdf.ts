@@ -20,9 +20,8 @@ const NAME_HEIGHT = 15
 const PERSON_GAP = 8
 const PAGE_HEADER = 74
 
-const BLUE = "#2f6bf3"
-const INK = "#10172b"
-const GRAY = "#5b6478"
+const BLACK = "#000000"
+const GRAY = "#555555"
 
 // The built-in PDF fonts only have Latin-1, which covers Portuguese but not emoji.
 const clean = (text: string) => text.normalize("NFC").replace(/[^\x20-\xff]/g, "").trim()
@@ -54,7 +53,7 @@ export function createRosterPdf(department: string, month: Date, cards: RosterPd
 
   const title = `${department}, escala de ${format(month, "MMMM 'de' yyyy", { locale: ptBR })}`
   doc.setProperties({ title })
-  doc.setFont("helvetica", "bold").setFontSize(26).setTextColor(INK)
+  doc.setFont("helvetica", "bold").setFontSize(26).setTextColor(BLACK)
   doc.text(clean(department), MARGIN, MARGIN + 22, { maxWidth: width - 2 * MARGIN })
   doc.setFont("helvetica", "normal").setFontSize(15).setTextColor(GRAY)
   doc.text(clean(`Escala de ${format(month, "MMMM 'de' yyyy", { locale: ptBR })}`), MARGIN, MARGIN + 44)
@@ -63,8 +62,8 @@ export function createRosterPdf(department: string, month: Date, cards: RosterPd
   weeks.forEach((week, row) => {
     for (const box of boxes.filter((item) => item.week === week)) {
       const left = MARGIN + services.indexOf(box.serviceId) * (CARD_WIDTH + GAP)
-      doc.setFillColor("#eef2fd").roundedRect(left, top, CARD_WIDTH, rowHeights[row], 8, 8, "F")
-      doc.setFillColor(BLUE).roundedRect(left, top, CARD_WIDTH, CARD_HEADER, 8, 8, "F")
+      doc.setFillColor("#f2f2f2").roundedRect(left, top, CARD_WIDTH, rowHeights[row], 8, 8, "F")
+      doc.setFillColor(BLACK).roundedRect(left, top, CARD_WIDTH, CARD_HEADER, 8, 8, "F")
       doc.rect(left, top + CARD_HEADER - 8, CARD_WIDTH, 8, "F")
       doc.setTextColor("#ffffff").setFont("helvetica", "bold").setFontSize(15)
       doc.text(clean(capitalize(format(box.date, "EEEEEE, d/MM", { locale: ptBR }))), left + PAD, top + 20)
@@ -75,7 +74,7 @@ export function createRosterPdf(department: string, month: Date, cards: RosterPd
       for (const { role, name } of box.people) {
         doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(GRAY)
         for (const line of role) doc.text(line, left + PAD, (y += ROLE_HEIGHT) - 4)
-        doc.setFont("helvetica", "bold").setFontSize(12.5).setTextColor(INK)
+        doc.setFont("helvetica", "bold").setFontSize(12.5).setTextColor(BLACK)
         for (const line of name) doc.text(line, left + PAD, (y += NAME_HEIGHT) - 4)
         y += PERSON_GAP
       }

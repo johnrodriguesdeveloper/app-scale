@@ -3,6 +3,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
+import { sortFunctions } from "./functionOrder"
 import { invalidateDepartments } from "./invalidate"
 import type { DepartmentFunction, DepartmentMember } from "@/types/department"
 
@@ -30,7 +31,7 @@ async function fetchMemberListData(
         "id, user_id, dept_role, profiles(full_name, avatar_url), member_functions(department_functions(id, name))"
       )
       .eq("department_id", departmentId),
-    supabase.from("department_functions").select("id, name").eq("department_id", departmentId).order("name"),
+    supabase.from("department_functions").select("id, name").eq("department_id", departmentId),
     user ? isLeaderOfDepartmentChain(supabase, user.id, departmentId) : false,
   ])
 
@@ -48,7 +49,7 @@ async function fetchMemberListData(
   return {
     members,
     departmentLeaders: leaderIds,
-    availableFunctions: functionsRes.data || [],
+    availableFunctions: sortFunctions(functionsRes.data),
     canEdit: isGlobalAdmin || isLeader,
   }
 }

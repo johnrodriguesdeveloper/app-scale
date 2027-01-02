@@ -4,6 +4,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 import { format, startOfMonth } from "date-fns"
 import { fetchContacts } from "@/lib/contacts"
 import { shortServiceName } from "@/lib/service-name"
+import { compareFunctionNames } from "@/features/departments/functionOrder"
 import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { groupScales, SCALE_COLUMNS } from "./groupScales"
 import type { ScaleGroup, TeamMember } from "@/types/my-scales"
@@ -63,7 +64,7 @@ async function fetchScaleTeam(
         ? { ...member, function_name: `${member.function_name} (${hours.join(" e ")})` }
         : member
     )
-    .sort((a, b) => a.function_name.localeCompare(b.function_name))
+    .sort((a, b) => compareFunctionNames(a.function_name, b.function_name))
 }
 
 export const myScalesQuery = queryOptions({

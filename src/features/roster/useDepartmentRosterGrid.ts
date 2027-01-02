@@ -14,6 +14,7 @@ import {
 import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { getSundayEveningServices } from "@/features/availability/eveningServices"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
+import { sortFunctions } from "@/features/departments/functionOrder"
 import { invalidateAssignments } from "@/features/departments/invalidate"
 import { forMembers } from "@/lib/for-members"
 import { preloadWhenIdle } from "@/lib/preload"
@@ -52,7 +53,7 @@ async function fetchRosterStructure(
 ): Promise<RosterStructure> {
   const [servicesRes, funcsRes, membersRes, { data: department }, user] = await Promise.all([
     supabase.from("service_days").select("*").order("day_of_week"),
-    supabase.from("department_functions").select("*").eq("department_id", departmentId).order("name"),
+    supabase.from("department_functions").select("*").eq("department_id", departmentId),
     supabase
       .from("department_members")
       .select("id, user_id, member_functions(function_id), profiles:user_id(full_name, avatar_url)")
@@ -68,7 +69,7 @@ async function fetchRosterStructure(
     allServiceDays,
     eveningServices: department.is_double_shift_sunday ? getSundayEveningServices(allServiceDays) : [],
     userId: user?.id,
-    functions: funcsRes.data || [],
+    functions: sortFunctions(funcsRes.data),
     members: (membersRes.data as unknown as RosterGridMember[]) || [],
   }
 }
@@ -338,6 +339,13 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     })
   }
 
+  const openCell = (cell: NonNullable<typeof selectedCell>) => {
+    setSelectedCell(cell)
+    setShowMemberSelect(true)
+    // Another leader may have scheduled someone since the month was loaded.
+    void queryClient.invalidateQueries({ queryKey: ["roster-month", departmentId] })
+  }
+
   const invalidateMonth = () => invalidateAssignments(queryClient)
 
   const addMemberMutation = useMutation({
@@ -376,7 +384,8 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
       invalidateMonth()
     },
     onError: (err) => {
-      window.alert(err instanceof Error ? err.message : "Erro ao escalar membro.")
+      // Supabase errors are plain objects. The database says who is already scheduled and where.
+      window.alert(err?.message || "Erro ao escalar membro.")
       invalidateMonth()
     },
   })
@@ -406,7 +415,7 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     showMemberSelect,
     setShowMemberSelect,
     selectedCell,
-    setSelectedCell,
+    openCell,
     isSelectedCellFilled: selectedEntries.length > 0,
     doubleShiftHours: selectedCell ? getDoubleShiftHours(selectedCell.serviceId) : [],
     getDoubleShiftHours,
@@ -416,7 +425,7 @@ export function useDepartmentRosterGrid(departmentId: string | undefined) {
     getCell,
     getScheduledDates,
     getFilteredMembers,
-    handleAddMember: (memberDbId: string) => addMemberMutation.mutateAsync(memberDbId),
-    handleRemoveDirectly: () => removeDirectlyMutation.mutateAsync(),
+    handleAddMember: (memberDbId: string) => addMemberMutation.mutate(memberDbId),
+    handleRemoveDirectly: () => removeDirectlyMutation.mutate(),
   }
 }

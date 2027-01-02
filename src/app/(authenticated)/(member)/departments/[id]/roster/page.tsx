@@ -45,7 +45,7 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     showMemberSelect,
     setShowMemberSelect,
     selectedCell,
-    setSelectedCell,
+    openCell,
     isSelectedCellFilled,
     doubleShiftHours,
     getDoubleShiftHours,
@@ -90,9 +90,8 @@ export default function DepartmentRosterPage({ params }: { params: Promise<{ id:
     getDoubleShiftHours(col.service.id).join(" e ") || shortServiceName(col.service.name)
 
   const choose = (func: DepartmentFunction, col: GridColumn) => {
-    setSelectedCell({ functionId: func.id, functionName: func.name, serviceId: col.service.id, date: col.date })
+    openCell({ functionId: func.id, functionName: func.name, serviceId: col.service.id, date: col.date })
     setSearch("")
-    setShowMemberSelect(true)
   }
 
   const slots = column

@@ -4,6 +4,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { createClient, getSessionUser } from "@/lib/supabase/client"
 import { isLeaderOfDepartmentChain } from "@/features/departments/departmentLeadership"
 import { createFunction, deleteFunction, updateFunction } from "./functionApi"
+import { sortFunctions } from "./functionOrder"
 import { invalidateDepartments } from "./invalidate"
 import type { Department, DepartmentFunction } from "@/types/department"
 
@@ -63,7 +64,7 @@ async function fetchDepartmentDetails(
     department: deptRes.data,
     subDepartments: subDeptsRes.data || [],
     memberCount: membersRes.count ?? 0,
-    functions: functionsRes.data || [],
+    functions: sortFunctions(functionsRes.data),
     isAdmin,
     isMaster: masterStatus,
     isLeader,
