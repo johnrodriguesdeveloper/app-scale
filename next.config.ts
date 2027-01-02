@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
     },
   ],
   poweredByHeader: false,
+  // The installed app downloads every chunk, so leave out what jsPDF only needs for HTML and SVG.
+  turbopack: {
+    resolveAlias: {
+      html2canvas: "./src/lib/unused-module.ts",
+      canvg: "./src/lib/unused-module.ts",
+      dompurify: "./src/lib/unused-module.ts",
+    },
+  },
   images: {
     remotePatterns: [
       {
